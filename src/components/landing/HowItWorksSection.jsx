@@ -2,15 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { 
-  PlusCircle, 
-  Users, 
-  Trophy, 
-  CheckCircle2, 
-  Sparkles, 
-  Calendar, 
-  ArrowRight,
-  ShieldCheck,
-  Award
+  CheckCircle2
 } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 
@@ -26,7 +18,8 @@ export function HowItWorksSection() {
       title: 'Create Your Event',
       badge: '5 Minute Setup',
       desc: 'Set up your event identity, configure submission tracks, establish team limits, and publish a branded registration portal with one click.',
-      color: '#0056C4',
+      color: '#A30D3B',
+      badgeVariant: 'burgundy',
       highlights: ['Customizable form fields & track logic', 'Automated domain & student ID verification', 'Live embeddable website widget & QR poster'],
       previewData: {
         header: 'New Event Blueprint',
@@ -41,7 +34,8 @@ export function HowItWorksSection() {
       title: 'Manage Participants & Evaluate',
       badge: 'Live Operations',
       desc: 'Collect entries, manage team formations, broadcast targeted updates, and empower judges with synchronized digital scorecards.',
-      color: '#4155BA',
+      color: '#E64B24',
+      badgeVariant: 'orange',
       highlights: ['Contactless QR code attendee check-in', '1-click email updates segmented by track', 'Digital evaluation rubrics with consensus math'],
       previewData: {
         header: 'Round 2 Evaluation Live',
@@ -56,7 +50,8 @@ export function HowItWorksSection() {
       title: 'Publish Results & Certify',
       badge: 'Grand Finale',
       desc: 'Lock official rankings, celebrate winners on live podium screens, and automatically generate and distribute cryptographically verifiable certificates.',
-      color: '#8A3B91',
+      color: '#E99B26',
+      badgeVariant: 'gold',
       highlights: ['Public verified winner leaderboard', 'Auto-rendered 300 DPI vector PDF certificates', 'Tamper-proof permanent QR verification URLs'],
       previewData: {
         header: 'Certificate Distribution Engine',
@@ -97,18 +92,18 @@ export function HowItWorksSection() {
     <section 
       ref={sectionRef}
       id="how-it-works" 
-      className="py-24 md:py-36 bg-[#FBF8FF] relative border-t border-[#E5E6F0] overflow-hidden"
+      className="py-24 md:py-36 bg-[#FCFAF8] relative border-t border-[#EBE6E2] overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
         <div className="max-w-4xl mx-auto text-center space-y-4 mb-20">
-          <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#8A3B91]/10 border border-[#8A3B91]/20 text-[#8A3B91] text-xs font-bold uppercase tracking-widest">
+          <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#E64B24]/10 border border-[#E64B24]/20 text-[#E64B24] text-xs font-bold uppercase tracking-widest">
             Streamlined Execution
           </div>
-          <h2 className="text-4xl sm:text-6xl lg:text-7xl font-display font-extrabold text-[#11193C] tracking-tight leading-[1.05]">
+          <h2 className="text-4xl sm:text-6xl lg:text-7xl font-display font-extrabold text-[#091B39] tracking-tight leading-[1.05]">
             From the First Click <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0056C4] via-[#4155BA] to-[#8A3B91]">
+            <span className="text-ribbon-gradient">
               to the Final Celebration.
             </span>
           </h2>
@@ -120,8 +115,8 @@ export function HowItWorksSection() {
         {/* Connected Journey Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 relative">
           
-          {/* Subtle Desktop Connecting Progression Rail */}
-          <div className="hidden lg:block absolute top-12 left-1/6 right-1/6 h-[2px] bg-gradient-to-r from-[#0056C4] via-[#4155BA] to-[#8A3B91] opacity-30 -z-0" />
+          {/* Ribbon Connecting Progression Rail on Desktop */}
+          <div className="hidden lg:block absolute top-12 left-1/6 right-1/6 h-[3px] bg-gradient-to-r from-[#A30D3B] via-[#E64B24] to-[#E99B26] opacity-35 -z-0" />
 
           {steps.map((step, index) => {
             const isSelected = activeStep === index;
@@ -131,8 +126,8 @@ export function HowItWorksSection() {
                 onClick={() => setActiveStep(index)}
                 className={`timeline-step-card cursor-pointer rounded-3xl p-8 border transition-all duration-300 flex flex-col justify-between group relative ${
                   isSelected
-                    ? 'bg-white border-[#0056C4] shadow-2xl shadow-[#0056C4]/10 -translate-y-2'
-                    : 'bg-white/80 border-[#E5E6F0] hover:bg-white hover:border-[#CCD0E2] shadow-sm hover:shadow-md'
+                    ? 'bg-white border-[#E64B24] shadow-2xl shadow-[#E64B24]/10 -translate-y-2'
+                    : 'bg-white/85 border-[#EBE6E2] hover:bg-white hover:border-[#DDD7D1] shadow-xs hover:shadow-md'
                 }`}
               >
                 <div>
@@ -144,13 +139,13 @@ export function HowItWorksSection() {
                     >
                       {step.num}
                     </span>
-                    <Badge variant={index === 0 ? 'blue' : index === 1 ? 'secondary' : 'purple'} size="sm">
+                    <Badge variant={step.badgeVariant} size="sm">
                       {step.badge}
                     </Badge>
                   </div>
 
                   {/* Step Title & Description */}
-                  <h3 className="text-2xl font-display font-bold text-[#11193C] mb-3 group-hover:text-[#0056C4] transition-colors">
+                  <h3 className="text-2xl font-display font-bold text-[#091B39] mb-3 group-hover:text-[#E64B24] transition-colors">
                     {step.title}
                   </h3>
 
@@ -162,29 +157,29 @@ export function HowItWorksSection() {
                   <div className="space-y-2 mb-6">
                     {step.highlights.map((h, i) => (
                       <div key={i} className="flex items-start gap-2 text-xs text-[#414755]">
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#0056C4] mt-0.5" />
-                        <span>{h}</span>
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#E64B24] mt-0.5" />
+                        <span className="font-medium">{h}</span>
                       </div>
                     ))}
                   </div>
                 </div>
 
                 {/* Step Micro-Preview Widget */}
-                <div className="pt-4 border-t border-[#E5E6F0] bg-[#F8F9FD] rounded-2xl p-4 text-xs space-y-2">
-                  <div className="flex items-center justify-between font-bold text-[#11193C] pb-1 border-b border-[#E5E6F0]/60">
+                <div className="pt-4 border-t border-[#EBE6E2] bg-[#FCFAF8] rounded-2xl p-4 text-xs space-y-2">
+                  <div className="flex items-center justify-between font-bold text-[#091B39] pb-1 border-b border-[#EBE6E2]">
                     <span>{step.previewData.header}</span>
-                    <span className="text-[10px] text-[#0056C4] font-semibold">{step.previewData.badge}</span>
+                    <span className="text-[10px] text-[#E64B24] font-bold">{step.previewData.badge}</span>
                   </div>
-                  <div className="text-[11px] text-[#414755] flex justify-between">
+                  <div className="text-[11px] text-[#414755] flex justify-between font-medium">
                     <span>{step.previewData.item1}</span>
                   </div>
-                  <div className="text-[11px] text-[#414755] flex justify-between">
+                  <div className="text-[11px] text-[#414755] flex justify-between font-medium">
                     <span>{step.previewData.item2}</span>
                   </div>
                 </div>
 
                 {/* Large Background Watermark Number */}
-                <div className="absolute top-4 right-4 text-6xl font-display font-black text-[#11193C]/[0.03] select-none pointer-events-none">
+                <div className="absolute top-4 right-4 text-6xl font-display font-black text-[#091B39]/[0.03] select-none pointer-events-none">
                   {step.num}
                 </div>
               </div>
@@ -197,3 +192,5 @@ export function HowItWorksSection() {
     </section>
   );
 }
+
+export default HowItWorksSection;

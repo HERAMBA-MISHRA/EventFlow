@@ -14,14 +14,26 @@ export function Button({
   const baseStyles = 'inline-flex items-center justify-center font-semibold transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer';
 
   const variants = {
-    primary: 'bg-[#0056C4] hover:bg-[#0047a8] text-white shadow-md hover:shadow-xl hover:shadow-[#0056C4]/25 hover:-translate-y-0.5 focus:ring-[#0056C4] active:scale-[0.98]',
-    heroPrimary: 'bg-[#0056C4] hover:bg-[#0045a0] text-white shadow-xl hover:shadow-2xl hover:shadow-[#0056C4]/30 hover:-translate-y-1 focus:ring-[#0056C4] active:scale-[0.98]',
-    secondary: 'bg-white hover:bg-[#F3F4FB] text-[#11193C] border border-[#E5E6F0] hover:border-[#CCD0E2] shadow-sm hover:shadow-md hover:-translate-y-0.5 focus:ring-[#0056C4] active:scale-[0.98]',
-    heroSecondary: 'bg-white/80 hover:bg-white text-[#11193C] border border-[#E5E6F0] backdrop-blur-md shadow-sm hover:shadow-md hover:-translate-y-0.5 focus:ring-[#0056C4] active:scale-[0.98]',
-    accent: 'bg-[#8A3B91] hover:bg-[#742f7a] text-white shadow-md hover:shadow-xl hover:shadow-[#8A3B91]/25 hover:-translate-y-0.5 focus:ring-[#8A3B91] active:scale-[0.98]',
-    outline: 'bg-transparent hover:bg-[#0056C4]/5 text-[#0056C4] border border-[#0056C4] hover:-translate-y-0.5 focus:ring-[#0056C4]',
-    ghost: 'bg-transparent hover:bg-[#11193C]/5 text-[#414755] hover:text-[#11193C] focus:ring-slate-300',
-    white: 'bg-white hover:bg-[#FBF8FF] text-[#0056C4] font-bold shadow-lg hover:shadow-2xl hover:-translate-y-1 focus:ring-white active:scale-[0.98]',
+    // Primary is Orange (#E64B24) as specified
+    primary: 'bg-[#E64B24] hover:bg-[#cf3e1a] text-white shadow-md hover:shadow-xl hover:shadow-[#E64B24]/25 hover:-translate-y-0.5 focus:ring-[#E64B24] active:scale-[0.98]',
+    heroPrimary: 'bg-[#E64B24] hover:bg-[#cf3e1a] text-white shadow-xl hover:shadow-2xl hover:shadow-[#E64B24]/30 hover:-translate-y-1 focus:ring-[#E64B24] active:scale-[0.98]',
+    
+    // Burgundy (#A30D3B) for important brand elements
+    burgundy: 'bg-[#A30D3B] hover:bg-[#890930] text-white shadow-md hover:shadow-xl hover:shadow-[#A30D3B]/25 hover:-translate-y-0.5 focus:ring-[#A30D3B] active:scale-[0.98]',
+    
+    // Golden Accent (#E99B26)
+    gold: 'bg-[#E99B26] hover:bg-[#d2881b] text-[#091B39] font-bold shadow-md hover:shadow-xl hover:shadow-[#E99B26]/25 hover:-translate-y-0.5 focus:ring-[#E99B26] active:scale-[0.98]',
+
+    // Deep Navy (#091B39)
+    navy: 'bg-[#091B39] hover:bg-[#142a52] text-white shadow-md hover:shadow-xl hover:-translate-y-0.5 focus:ring-[#091B39] active:scale-[0.98]',
+
+    // Secondary & White surfaces
+    secondary: 'bg-white hover:bg-[#FAF6F3] text-[#091B39] border border-[#EBE6E2] hover:border-[#DDD7D1] shadow-xs hover:shadow-md hover:-translate-y-0.5 focus:ring-[#E64B24] active:scale-[0.98]',
+    heroSecondary: 'bg-white/85 hover:bg-white text-[#091B39] border border-[#EBE6E2] backdrop-blur-md shadow-xs hover:shadow-md hover:-translate-y-0.5 focus:ring-[#E64B24] active:scale-[0.98]',
+    
+    outline: 'bg-transparent hover:bg-[#E64B24]/5 text-[#E64B24] border border-[#E64B24] hover:-translate-y-0.5 focus:ring-[#E64B24]',
+    ghost: 'bg-transparent hover:bg-[#091B39]/5 text-[#414755] hover:text-[#091B39] focus:ring-slate-300',
+    white: 'bg-white hover:bg-[#FCFAF8] text-[#E64B24] font-bold shadow-lg hover:shadow-2xl hover:-translate-y-1 focus:ring-white active:scale-[0.98]',
     whiteOutline: 'bg-white/10 hover:bg-white/20 text-white border border-white/30 backdrop-blur-md hover:-translate-y-0.5 focus:ring-white active:scale-[0.98]',
   };
 
@@ -52,3 +64,5 @@ export function Button({
     </button>
   );
 }
+
+export default Button;

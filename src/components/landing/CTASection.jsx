@@ -38,22 +38,22 @@ export function CTASection() {
     <section 
       ref={ctaRef}
       id="cta" 
-      className="py-24 md:py-36 bg-[#FBF8FF] relative overflow-hidden"
+      className="py-24 md:py-36 bg-[#FCFAF8] relative overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        {/* Immersive Closing Composition */}
-        <div className="cta-inner-card relative rounded-[40px] bg-gradient-to-br from-[#0056C4] via-[#4155BA] to-[#8A3B91] p-10 sm:p-16 lg:p-20 text-white shadow-3xl overflow-hidden text-center">
+        {/* Immersive Closing Composition with EventFlow Ribbon Gradient */}
+        <div className="cta-inner-card relative rounded-[40px] bg-gradient-to-br from-[#A30D3B] via-[#E64B24] to-[#E99B26] p-10 sm:p-16 lg:p-20 text-white shadow-3xl overflow-hidden text-center">
           
           {/* Ambient blurred glows */}
-          <div className="absolute top-0 right-0 -mt-16 -mr-16 w-[450px] h-[450px] bg-white/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 -mb-16 -ml-16 w-[400px] h-[400px] bg-[#8A3B91]/40 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute top-0 right-0 -mt-16 -mr-16 w-[450px] h-[450px] bg-white/20 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute bottom-0 left-0 -mb-16 -ml-16 w-[400px] h-[400px] bg-[#A30D3B]/40 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute inset-0 bg-grid-subtle opacity-10 pointer-events-none" />
 
           <div className="relative z-10 max-w-4xl mx-auto space-y-8">
             
             {/* Pill Tag */}
-            <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-white text-xs font-bold tracking-widest uppercase">
+            <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-xs font-bold tracking-widest uppercase">
               <Sparkles className="w-3.5 h-3.5" />
               Next-Generation Event Operations
             </div>
@@ -64,7 +64,7 @@ export function CTASection() {
             </h2>
 
             {/* Supporting Text */}
-            <p className="text-lg sm:text-2xl text-white/90 leading-relaxed font-normal max-w-2xl mx-auto">
+            <p className="text-lg sm:text-2xl text-white/95 leading-relaxed font-normal max-w-2xl mx-auto">
               Bring your entire event journey together with EventFlow.
             </p>
 
@@ -75,7 +75,7 @@ export function CTASection() {
                 size="xl"
                 icon={ArrowRight}
                 iconPosition="right"
-                className="w-full sm:w-auto shadow-2xl"
+                className="w-full sm:w-auto shadow-2xl text-[#E64B24]"
                 onClick={() => {}}
               >
                 Get Started
@@ -83,7 +83,7 @@ export function CTASection() {
               <Button
                 variant="whiteOutline"
                 size="xl"
-                className="w-full sm:w-auto"
+                className="w-full sm:w-auto text-white border-white/40"
                 href="#features"
               >
                 Explore All Capabilities
@@ -114,3 +114,5 @@ export function CTASection() {
     </section>
   );
 }
+
+export default CTASection;

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Navbar } from '../components/layout/Navbar';
 import { HeroSection } from '../components/landing/HeroSection';
 import { EventTypesSection } from '../components/landing/EventTypesSection';
@@ -7,10 +7,30 @@ import { HowItWorksSection } from '../components/landing/HowItWorksSection';
 import { DashboardPreview } from '../components/landing/DashboardPreview';
 import { CTASection } from '../components/landing/CTASection';
 import { Footer } from '../components/layout/Footer';
+import { EventFlowLoader } from '../components/ui/EventFlowLoader';
 
 export function LandingPage() {
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // Initial brand reveal: dismiss cleanly without introducing artificial delays
+    const timer = setTimeout(() => {
+      setLoading(false);
+    }, 550);
+
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#FBF8FF] text-[#11193C] selection:bg-[#0056C4]/15 selection:text-[#0056C4]">
+    <div className="min-h-screen flex flex-col bg-[#FCFAF8] text-[#091B39] selection:bg-[#E64B24]/15 selection:text-[#E64B24]">
+      {/* Branded Ribbon Loader during initial mount */}
+      {loading && (
+        <EventFlowLoader
+          variant="fullScreen"
+          className="transition-opacity duration-300"
+        />
+      )}
+
       {/* Sticky Navigation Bar */}
       <Navbar />
 
@@ -42,4 +62,3 @@ export function LandingPage() {
 }
 
 export default LandingPage;
-

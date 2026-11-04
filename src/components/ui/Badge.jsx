@@ -2,42 +2,51 @@ import React from 'react';
 
 export function Badge({
   children,
-  variant = 'blue',
+  variant = 'orange',
   size = 'md',
   className = '',
   dot = false,
   icon: Icon,
 }) {
-  const baseStyles = 'inline-flex items-center font-medium rounded-full select-none';
+  const baseStyles = 'inline-flex items-center font-bold rounded-full select-none';
 
   const variants = {
-    blue: 'bg-[#0056C4]/10 text-[#0056C4] border border-[#0056C4]/20',
-    purple: 'bg-[#8A3B91]/10 text-[#8A3B91] border border-[#8A3B91]/20',
-    secondary: 'bg-[#4155BA]/10 text-[#4155BA] border border-[#4155BA]/20',
-    gray: 'bg-[#11193C]/5 text-[#414755] border border-[#E5E6F0]',
-    success: 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/20',
-    amber: 'bg-amber-500/10 text-amber-700 border border-amber-500/20',
+    orange: 'bg-[#E64B24]/10 text-[#E64B24] border border-[#E64B24]/25',
+    burgundy: 'bg-[#A30D3B]/10 text-[#A30D3B] border border-[#A30D3B]/25',
+    gold: 'bg-[#E99B26]/15 text-[#B8710B] border border-[#E99B26]/30',
+    navy: 'bg-[#091B39]/10 text-[#091B39] border border-[#091B39]/20',
+    rust: 'bg-[#C33E25]/10 text-[#C33E25] border border-[#C33E25]/25',
+    gray: 'bg-[#091B39]/5 text-[#414755] border border-[#EBE6E2]',
+    success: 'bg-emerald-500/10 text-emerald-800 border border-emerald-500/20',
+    // Fallback aliases for previous tokens
+    blue: 'bg-[#A30D3B]/10 text-[#A30D3B] border border-[#A30D3B]/25',
+    purple: 'bg-[#E64B24]/10 text-[#E64B24] border border-[#E64B24]/25',
+    secondary: 'bg-[#E99B26]/15 text-[#B8710B] border border-[#E99B26]/30',
   };
 
   const sizes = {
-    sm: 'text-xs px-2.5 py-0.5 gap-1.5',
-    md: 'text-xs px-3 py-1 gap-2',
+    sm: 'text-[10px] px-2.5 py-0.5 gap-1.5',
+    md: 'text-xs px-3 py-1 gap-1.5',
     lg: 'text-sm px-3.5 py-1.5 gap-2',
   };
 
   const dotColors = {
-    blue: 'bg-[#0056C4]',
-    purple: 'bg-[#8A3B91]',
-    secondary: 'bg-[#4155BA]',
+    orange: 'bg-[#E64B24]',
+    burgundy: 'bg-[#A30D3B]',
+    gold: 'bg-[#E99B26]',
+    navy: 'bg-[#091B39]',
+    rust: 'bg-[#C33E25]',
     gray: 'bg-[#414755]',
     success: 'bg-emerald-600',
-    amber: 'bg-amber-600',
+    blue: 'bg-[#A30D3B]',
+    purple: 'bg-[#E64B24]',
+    secondary: 'bg-[#E99B26]',
   };
 
   return (
-    <span className={`${baseStyles} ${variants[variant] || variants.blue} ${sizes[size] || sizes.md} ${className}`}>
+    <span className={`${baseStyles} ${variants[variant] || variants.orange} ${sizes[size] || sizes.md} ${className}`}>
       {dot && (
-        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColors[variant] || dotColors.blue} animate-pulse`} />
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColors[variant] || dotColors.orange} animate-pulse`} />
       )}
       {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
       <span>{children}</span>
@@ -45,3 +54,4 @@ export function Badge({
   );
 }
 
+export default Badge;
