@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { 
   ClipboardCheck, 
   Mail, 
@@ -7,352 +9,462 @@ import {
   CheckCircle2, 
   Send, 
   Sliders, 
-  ShieldCheck, 
-  FileCheck2, 
+  Star, 
   QrCode, 
-  Sparkles,
-  Users,
-  Eye,
-  Star,
-  ExternalLink
+  Layers, 
+  Users, 
+  FileCheck2,
+  TrendingUp,
+  Sparkles
 } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 
-export function FeaturesSection() {
-  return (
-    <section id="features" className="py-20 md:py-28 bg-white relative border-t border-[#E5E6F0]">
-      {/* Background radial highlight */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-7xl h-[600px] -z-10 pointer-events-none opacity-40">
-        <div className="absolute top-10 left-10 w-96 h-96 bg-[#0056C4]/8 rounded-full blur-3xl" />
-        <div className="absolute bottom-10 right-10 w-96 h-96 bg-[#8A3B91]/8 rounded-full blur-3xl" />
-      </div>
+gsap.registerPlugin(ScrollTrigger);
 
+export function FeaturesSection() {
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray('.feature-row').forEach((row, i) => {
+        gsap.fromTo(
+          row,
+          { y: 60, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 1,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: row,
+              start: 'top 80%',
+            },
+          }
+        );
+      });
+    }, containerRef);
+
+    return () => ctx.revert();
+  }, []);
+
+  return (
+    <section 
+      ref={containerRef}
+      id="features" 
+      className="py-24 md:py-36 bg-white relative border-t border-[#E5E6F0] overflow-hidden"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
-        <div className="max-w-3xl mx-auto text-center space-y-4 mb-20">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#4155BA]/10 border border-[#4155BA]/20 text-[#4155BA] text-xs font-semibold uppercase tracking-wider">
-            Comprehensive Capabilities
+        <div className="max-w-3xl mx-auto text-center space-y-4 mb-24">
+          <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#4155BA]/10 border border-[#4155BA]/20 text-[#4155BA] text-xs font-bold uppercase tracking-widest">
+            Complete Lifecycle Architecture
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#11193C] tracking-tight">
-            Everything You Need to Run an Event
+          <h2 className="text-4xl sm:text-6xl lg:text-7xl font-display font-extrabold text-[#11193C] tracking-tight leading-[1.05]">
+            Everything Flows. <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0056C4] via-[#4155BA] to-[#8A3B91]">
+              Nothing Gets Lost.
+            </span>
           </h2>
-          <p className="text-base sm:text-lg text-[#414755] leading-relaxed">
-            Replace disconnected tools with one streamlined event management platform.
+          <p className="text-base sm:text-lg text-[#414755] leading-relaxed font-normal">
+            Four deeply integrated pillars replace disconnected spreadsheets, messy email chains, and manual certificate design.
           </p>
         </div>
 
-        {/* 4 Feature Cards Grid (2x2 on desktop) */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10">
+        {/* Feature Chapters: Editorial Alternating Compositions */}
+        <div className="space-y-24 md:space-y-36">
           
-          {/* Card 1: Smart Registration */}
-          <div className="bg-[#FBF8FF] rounded-2xl p-7 sm:p-9 border border-[#E5E6F0] shadow-sm hover:shadow-xl hover:shadow-[#0056C4]/5 transition-all duration-300 flex flex-col justify-between group">
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <div className="w-12 h-12 rounded-xl bg-white border border-[#E5E6F0] shadow-xs flex items-center justify-center">
-                  <ClipboardCheck className="w-6 h-6 text-[#0056C4]" />
-                </div>
-                <Badge variant="blue" size="sm">Stage 01 • Intake</Badge>
+          {/* CHAPTER 1: REGISTRATION */}
+          <div className="feature-row grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            
+            {/* Left Narrative */}
+            <div className="lg:col-span-5 space-y-6 text-left">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono font-bold tracking-widest text-[#0056C4] uppercase">
+                  Pillar 01 / Intake
+                </span>
+                <Badge variant="blue" size="sm">Smart Forms</Badge>
               </div>
 
-              <h3 className="text-2xl font-bold text-[#11193C] mb-3 group-hover:text-[#0056C4] transition-colors">
-                Smart Registration
+              <h3 className="text-3xl sm:text-4xl font-display font-extrabold text-[#11193C] tracking-tight leading-tight">
+                Frictionless Intake & Verified Rosters
               </h3>
-              <p className="text-sm sm:text-base text-[#414755] leading-relaxed mb-6">
-                Say goodbye to clunky Google Forms. Deploy clean, branded registration forms, handle solo or team submissions, and filter your participant database instantly.
+
+              <p className="text-base text-[#414755] leading-relaxed">
+                Replace brittle Google Forms with intelligent registration flows. Define custom team limits, automate college domain verification, and collect GitHub handles in one clean pipeline.
               </p>
 
-              {/* Bullet Features */}
-              <ul className="space-y-2.5 mb-8 text-xs sm:text-sm text-[#414755]">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0056C4] shrink-0" />
-                  <span><strong>Customizable registration forms</strong> with custom track selection & GitHub links</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0056C4] shrink-0" />
-                  <span><strong>Structured participant database</strong> searchable by college, year, and skills</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0056C4] shrink-0" />
-                  <span><strong>Organized registration management</strong> with capacity caps & instant check-in tags</span>
-                </li>
-              </ul>
+              <div className="space-y-3 pt-2">
+                <div className="flex items-start gap-3">
+                  <div className="w-5 h-5 rounded-full bg-[#0056C4]/10 text-[#0056C4] flex items-center justify-center shrink-0 mt-0.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="text-sm text-[#414755]">
+                    <strong className="text-[#11193C]">Custom form fields</strong> with track-specific file uploads & dietary requirements.
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="w-5 h-5 rounded-full bg-[#0056C4]/10 text-[#0056C4] flex items-center justify-center shrink-0 mt-0.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="text-sm text-[#414755]">
+                    <strong className="text-[#11193C]">Real-time seat quotas</strong> that smoothly trigger waitlists without double booking.
+                  </div>
+                </div>
+              </div>
             </div>
 
-            {/* Visual Representation: Mini Form & Registration Data Component */}
-            <div className="bg-white rounded-xl border border-[#E5E6F0] p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-[#E5E6F0] text-xs">
-                <span className="font-semibold text-[#11193C] flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-[#0056C4]" /> Intake Pipeline: Hackathon Track
-                </span>
-                <span className="text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-medium">
-                  Auto-Validating
-                </span>
-              </div>
+            {/* Right Overlapping Visual Composition */}
+            <div className="lg:col-span-7 relative">
+              <div className="relative mx-auto max-w-lg lg:max-w-none">
+                
+                {/* Background Card */}
+                <div className="bg-[#F8F9FD] rounded-3xl p-6 sm:p-8 border border-[#E5E6F0] shadow-sm space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#E5E6F0]">
+                    <div className="flex items-center gap-2 text-xs font-bold text-[#11193C]">
+                      <ClipboardCheck className="w-4 h-4 text-[#0056C4]" />
+                      <span>Form Builder: Hackathon Participant Application</span>
+                    </div>
+                    <Badge variant="success" size="sm" dot>Live Accepting</Badge>
+                  </div>
 
-              {/* Form Input Preview Fields */}
-              <div className="grid grid-cols-2 gap-2 text-[11px]">
-                <div className="bg-[#F8F9FD] p-2 rounded border border-[#E5E6F0]">
-                  <span className="text-[#414755] block text-[10px]">Team Name</span>
-                  <span className="font-medium text-[#11193C]">Algorand Builders</span>
-                </div>
-                <div className="bg-[#F8F9FD] p-2 rounded border border-[#E5E6F0]">
-                  <span className="text-[#414755] block text-[10px]">Track Choice</span>
-                  <span className="font-medium text-[#0056C4]">AI & Machine Learning</span>
-                </div>
-              </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="bg-white p-3 rounded-xl border border-[#E5E6F0]">
+                      <span className="text-[10px] text-[#414755] block">Track Selection</span>
+                      <span className="font-bold text-[#0056C4]">AI & Intelligent Agents</span>
+                    </div>
+                    <div className="bg-white p-3 rounded-xl border border-[#E5E6F0]">
+                      <span className="text-[10px] text-[#414755] block">Team Roster</span>
+                      <span className="font-bold text-[#11193C]">4 of 4 Members Joined</span>
+                    </div>
+                  </div>
 
-              {/* Participant Bar Preview */}
-              <div className="bg-[#FBF8FF] p-2.5 rounded-lg border border-[#E5E6F0] flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-full bg-[#0056C4]/15 text-[#0056C4] font-bold text-[10px] flex items-center justify-center">
-                    JD
+                  <div className="bg-white p-3.5 rounded-2xl border border-[#E5E6F0] flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-[#0056C4]/10 text-[#0056C4] font-bold text-xs flex items-center justify-center">
+                        AM
+                      </div>
+                      <div>
+                        <div className="font-bold text-[#11193C]">Aarav Mehta (Team Lead)</div>
+                        <div className="text-[11px] text-[#414755]">Stanford University • CS '27</div>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                      Auto-Approved
+                    </span>
+                  </div>
+                </div>
+
+                {/* Overlapping Floating Status Pill (Outcrowd style) */}
+                <div className="absolute -bottom-6 -right-4 sm:-right-6 bg-white rounded-2xl border border-[#E5E6F0] shadow-xl p-4 flex items-center gap-3 animate-float-slow z-10">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                    <Users className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="font-medium text-[#11193C] text-[11px]">Jayden Daniels (Leader)</div>
-                    <div className="text-[10px] text-[#414755]">Berkeley Engineering • GitHub Verified</div>
+                    <div className="text-xs font-bold text-[#11193C]">1,248 Verified</div>
+                    <div className="text-[10px] text-[#414755]">Zero duplicate emails</div>
                   </div>
                 </div>
-                <Badge variant="blue" size="sm">Approved</Badge>
+
               </div>
             </div>
+
           </div>
 
-          {/* Card 2: Automated Communication */}
-          <div className="bg-[#FBF8FF] rounded-2xl p-7 sm:p-9 border border-[#E5E6F0] shadow-sm hover:shadow-xl hover:shadow-[#4155BA]/5 transition-all duration-300 flex flex-col justify-between group">
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <div className="w-12 h-12 rounded-xl bg-white border border-[#E5E6F0] shadow-xs flex items-center justify-center">
-                  <Mail className="w-6 h-6 text-[#4155BA]" />
+          {/* CHAPTER 2: COMMUNICATION */}
+          <div className="feature-row grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            
+            {/* Visual First on Desktop */}
+            <div className="lg:col-span-7 order-2 lg:order-1 relative">
+              <div className="relative mx-auto max-w-lg lg:max-w-none">
+                
+                {/* Email Interface Mockup */}
+                <div className="bg-[#11193C] text-white rounded-3xl p-6 sm:p-8 border border-white/10 shadow-2xl space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+                      <Send className="w-4 h-4 text-[#8A3B91]" />
+                      <span>Broadcast Engine • Batch #04</span>
+                    </div>
+                    <span className="text-[10px] font-bold text-emerald-400 bg-emerald-950/80 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
+                      99.8% Delivery
+                    </span>
+                  </div>
+
+                  <div className="bg-black/40 rounded-2xl p-4 border border-white/10 space-y-2">
+                    <div className="text-xs text-slate-400">
+                      Subject: <span className="text-white font-bold">Your TechFest 2026 QR Check-in & Table ID</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      <span className="text-[10px] font-mono bg-[#0056C4]/30 text-cyan-300 px-2.5 py-1 rounded-md border border-cyan-400/30">
+                        &#123;&#123; participant_name &#125;&#125;
+                      </span>
+                      <span className="text-[10px] font-mono bg-[#8A3B91]/30 text-purple-300 px-2.5 py-1 rounded-md border border-purple-400/30">
+                        &#123;&#123; table_assignment &#125;&#125;
+                      </span>
+                      <span className="text-[10px] font-mono bg-white/10 text-slate-300 px-2.5 py-1 rounded-md border border-white/20">
+                        &#123;&#123; checkin_qr &#125;&#125;
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs text-slate-300 pt-2">
+                    <span>Target Segment: <strong>All Accepted Teams (312)</strong></span>
+                    <span className="text-cyan-400 font-semibold">1-Click Dispatch →</span>
+                  </div>
                 </div>
-                <Badge variant="secondary" size="sm">Stage 02 • Outreach</Badge>
+
+                {/* Overlapping floating telemetry chip */}
+                <div className="absolute -top-6 -left-4 sm:-left-6 bg-white rounded-2xl border border-[#E5E6F0] shadow-xl p-3.5 hidden sm:flex items-center gap-3 animate-float-reverse z-10">
+                  <div className="w-8 h-8 rounded-lg bg-[#4155BA]/15 text-[#4155BA] flex items-center justify-center font-bold">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold text-[#11193C]">94% Open Rate</div>
+                    <div className="text-[10px] text-[#414755]">Within 15 minutes of blast</div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+            {/* Right Narrative */}
+            <div className="lg:col-span-5 order-1 lg:order-2 space-y-6 text-left">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono font-bold tracking-widest text-[#4155BA] uppercase">
+                  Pillar 02 / Outreach
+                </span>
+                <Badge variant="secondary" size="sm">Automated Mail</Badge>
               </div>
 
-              <h3 className="text-2xl font-bold text-[#11193C] mb-3 group-hover:text-[#4155BA] transition-colors">
-                Automated Communication
+              <h3 className="text-3xl sm:text-4xl font-display font-extrabold text-[#11193C] tracking-tight leading-tight">
+                Context-Aware Email & Live Broadcasts
               </h3>
-              <p className="text-sm sm:text-base text-[#414755] leading-relaxed mb-6">
-                Keep every attendee informed without burning hours copying email threads. Send transactional tickets, venue updates, and round announcements at scale.
+
+              <p className="text-base text-[#414755] leading-relaxed">
+                Send segmented announcements, dynamic QR passes, and venue shift alerts in seconds without hitting bounce limits or manual mail merge errors.
               </p>
 
-              {/* Bullet Features */}
-              <ul className="space-y-2.5 mb-8 text-xs sm:text-sm text-[#414755]">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#4155BA] shrink-0" />
-                  <span><strong>Reusable email templates</strong> with merge tags for participant names and QR passes</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#4155BA] shrink-0" />
-                  <span><strong>Bulk participant communication</strong> segmenting by selected track, team, or round</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#4155BA] shrink-0" />
-                  <span><strong>Registration confirmation emails</strong> dispatched automatically with calendar invites</span>
-                </li>
-              </ul>
-            </div>
+              <div className="space-y-3 pt-2">
+                <div className="flex items-start gap-3">
+                  <div className="w-5 h-5 rounded-full bg-[#4155BA]/10 text-[#4155BA] flex items-center justify-center shrink-0 mt-0.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="text-sm text-[#414755]">
+                    <strong className="text-[#11193C]">Merge variables</strong> dynamically injecting table IDs and personalized access passes.
+                  </div>
+                </div>
 
-            {/* Visual Representation: Email Template Composer & Delivery Widget */}
-            <div className="bg-white rounded-xl border border-[#E5E6F0] p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-[#E5E6F0] text-xs">
-                <span className="font-semibold text-[#11193C] flex items-center gap-1.5">
-                  <Send className="w-3.5 h-3.5 text-[#4155BA]" /> Broadcast Engine
-                </span>
-                <span className="text-[11px] text-[#4155BA] font-semibold flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 99.8% Inbox Rate
-                </span>
-              </div>
-
-              {/* Mock Email Subject & Dynamic Chips */}
-              <div className="space-y-1.5 text-xs">
-                <div className="text-[11px] text-[#414755]">Subject: <span className="font-semibold text-[#11193C]">Your Badge & Schedule for TechFest 2026</span></div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  <span className="text-[10px] bg-[#4155BA]/10 text-[#4155BA] px-2 py-0.5 rounded font-mono">
-                    &#123;&#123; participant_name &#125;&#125;
-                  </span>
-                  <span className="text-[10px] bg-[#4155BA]/10 text-[#4155BA] px-2 py-0.5 rounded font-mono">
-                    &#123;&#123; team_table_id &#125;&#125;
-                  </span>
-                  <span className="text-[10px] bg-[#4155BA]/10 text-[#4155BA] px-2 py-0.5 rounded font-mono">
-                    &#123;&#123; checkin_qr &#125;&#125;
-                  </span>
+                <div className="flex items-start gap-3">
+                  <div className="w-5 h-5 rounded-full bg-[#4155BA]/10 text-[#4155BA] flex items-center justify-center shrink-0 mt-0.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="text-sm text-[#414755]">
+                    <strong className="text-[#11193C]">Pre-scheduled triggers</strong> dispatching countdown briefings as each round begins.
+                  </div>
                 </div>
               </div>
-
-              {/* Delivery Stats preview */}
-              <div className="bg-[#F8F9FD] p-2.5 rounded-lg border border-[#E5E6F0] flex items-center justify-between text-[11px]">
-                <div className="flex items-center gap-3">
-                  <span><strong>1,248</strong> Sent</span>
-                  <span className="text-[#E5E6F0]">|</span>
-                  <span className="text-emerald-700 font-medium">1,180 Opened (94%)</span>
-                </div>
-                <span className="text-[10px] bg-white px-2 py-0.5 rounded border border-[#E5E6F0] font-medium text-[#414755]">
-                  Instant Queue
-                </span>
-              </div>
             </div>
+
           </div>
 
-          {/* Card 3: Transparent Judging */}
-          <div className="bg-[#FBF8FF] rounded-2xl p-7 sm:p-9 border border-[#E5E6F0] shadow-sm hover:shadow-xl hover:shadow-[#0056C4]/5 transition-all duration-300 flex flex-col justify-between group">
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <div className="w-12 h-12 rounded-xl bg-white border border-[#E5E6F0] shadow-xs flex items-center justify-center">
-                  <Scale className="w-6 h-6 text-[#0056C4]" />
-                </div>
-                <Badge variant="blue" size="sm">Stage 03 • Evaluation</Badge>
+          {/* CHAPTER 3: EVALUATION */}
+          <div className="feature-row grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            
+            {/* Left Narrative */}
+            <div className="lg:col-span-5 space-y-6 text-left">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono font-bold tracking-widest text-[#0056C4] uppercase">
+                  Pillar 03 / Evaluation
+                </span>
+                <Badge variant="blue" size="sm">Digital Rubrics</Badge>
               </div>
 
-              <h3 className="text-2xl font-bold text-[#11193C] mb-3 group-hover:text-[#0056C4] transition-colors">
-                Transparent Judging
+              <h3 className="text-3xl sm:text-4xl font-display font-extrabold text-[#11193C] tracking-tight leading-tight">
+                Transparent Digital Judging & Scorecards
               </h3>
-              <p className="text-sm sm:text-base text-[#414755] leading-relaxed mb-6">
-                Eliminate biased tallying and spreadsheet confusion. Give judges a frictionless digital scorecard while the system computes normalized rankings automatically.
+
+              <p className="text-base text-[#414755] leading-relaxed">
+                Provide judges with responsive mobile scoring rubrics. Eliminate manual spreadsheet math and instantly compute normalized rankings with automated tie-breaking.
               </p>
 
-              {/* Bullet Features */}
-              <ul className="space-y-2.5 mb-8 text-xs sm:text-sm text-[#414755]">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0056C4] shrink-0" />
-                  <span><strong>Custom evaluation criteria</strong> with weights (e.g., 40% Code, 30% Pitch, 30% UX)</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0056C4] shrink-0" />
-                  <span><strong>Digital scorecards</strong> accessible on phone or tablet with instant offline sync</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0056C4] shrink-0" />
-                  <span><strong>Automatic score calculation and rankings</strong> with real-time tie-breaking</span>
-                </li>
-              </ul>
+              <div className="space-y-3 pt-2">
+                <div className="flex items-start gap-3">
+                  <div className="w-5 h-5 rounded-full bg-[#0056C4]/10 text-[#0056C4] flex items-center justify-center shrink-0 mt-0.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="text-sm text-[#414755]">
+                    <strong className="text-[#11193C]">Custom evaluation rubrics</strong> with sliders for code quality, innovation & UX.
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="w-5 h-5 rounded-full bg-[#0056C4]/10 text-[#0056C4] flex items-center justify-center shrink-0 mt-0.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="text-sm text-[#414755]">
+                    <strong className="text-[#11193C]">Real-time consensus detection</strong> highlighting discrepancy flags between judges.
+                  </div>
+                </div>
+              </div>
             </div>
 
-            {/* Visual Representation: Live Judge Rubric Widget */}
-            <div className="bg-white rounded-xl border border-[#E5E6F0] p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-[#E5E6F0] text-xs">
-                <span className="font-semibold text-[#11193C] flex items-center gap-1.5">
-                  <Sliders className="w-3.5 h-3.5 text-[#0056C4]" /> Judge Rubric: Team Apex (Project MedAI)
-                </span>
-                <span className="font-bold text-[#0056C4] text-xs bg-[#0056C4]/10 px-2 py-0.5 rounded">
-                  Score: 28.5 / 30
-                </span>
-              </div>
-
-              {/* Scoring Sliders Mockup */}
-              <div className="space-y-2 text-[11px]">
-                <div>
-                  <div className="flex justify-between text-[#414755] mb-1">
-                    <span>Technical Architecture & Innovation (40%)</span>
-                    <span className="font-bold text-[#11193C]">9.5 / 10</span>
+            {/* Right Visual: Live Rubric Component */}
+            <div className="lg:col-span-7 relative">
+              <div className="relative mx-auto max-w-lg lg:max-w-none">
+                
+                <div className="bg-[#FBF8FF] rounded-3xl p-6 sm:p-8 border border-[#E5E6F0] shadow-sm space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#E5E6F0]">
+                    <div>
+                      <div className="text-xs font-bold text-[#11193C]">Live Scorecard: Team ApexAI</div>
+                      <div className="text-[11px] text-[#414755]">Evaluated by Dr. David Vance (Chair)</div>
+                    </div>
+                    <span className="text-xs font-bold text-[#0056C4] bg-white px-3 py-1 rounded-full border border-[#E5E6F0]">
+                      28.5 / 30.0 Pts
+                    </span>
                   </div>
-                  <div className="h-1.5 w-full bg-[#E5E6F0] rounded-full overflow-hidden">
-                    <div className="h-full bg-[#0056C4] rounded-full" style={{ width: '95%' }}></div>
+
+                  <div className="space-y-3 text-xs">
+                    <div>
+                      <div className="flex justify-between text-[#414755] mb-1 font-medium">
+                        <span>Technical Innovation & Depth (40%)</span>
+                        <span className="font-bold text-[#11193C]">9.5</span>
+                      </div>
+                      <div className="h-2 w-full bg-[#E5E6F0] rounded-full overflow-hidden">
+                        <div className="h-full bg-[#0056C4] rounded-full" style={{ width: '95%' }}></div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-[#414755] mb-1 font-medium">
+                        <span>Product Viability & Architecture (30%)</span>
+                        <span className="font-bold text-[#11193C]">9.0</span>
+                      </div>
+                      <div className="h-2 w-full bg-[#E5E6F0] rounded-full overflow-hidden">
+                        <div className="h-full bg-[#4155BA] rounded-full" style={{ width: '90%' }}></div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-[#414755] mb-1 font-medium">
+                        <span>Presentation & Live Demo (30%)</span>
+                        <span className="font-bold text-[#11193C]">10.0</span>
+                      </div>
+                      <div className="h-2 w-full bg-[#E5E6F0] rounded-full overflow-hidden">
+                        <div className="h-full bg-[#8A3B91] rounded-full" style={{ width: '100%' }}></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-3 bg-white rounded-xl border border-[#E5E6F0] flex items-center justify-between text-xs font-medium">
+                    <span className="text-emerald-700">✓ 5 of 5 Judges submitted</span>
+                    <span className="font-bold text-[#11193C]">Podium Rank: #1</span>
                   </div>
                 </div>
 
-                <div>
-                  <div className="flex justify-between text-[#414755] mb-1">
-                    <span>UI/UX & Product Experience (30%)</span>
-                    <span className="font-bold text-[#11193C]">9.0 / 10</span>
-                  </div>
-                  <div className="h-1.5 w-full bg-[#E5E6F0] rounded-full overflow-hidden">
-                    <div className="h-full bg-[#4155BA] rounded-full" style={{ width: '90%' }}></div>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-[#414755] mb-1">
-                    <span>Pitch Delivery & Market Feasibility (30%)</span>
-                    <span className="font-bold text-[#11193C]">10 / 10</span>
-                  </div>
-                  <div className="h-1.5 w-full bg-[#E5E6F0] rounded-full overflow-hidden">
-                    <div className="h-full bg-[#8A3B91] rounded-full" style={{ width: '100%' }}></div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Live Leaderboard status pill */}
-              <div className="bg-[#F8F9FD] p-2 rounded border border-[#E5E6F0] flex items-center justify-between text-[10px]">
-                <span className="text-[#414755]">5 of 5 Judges Submitted</span>
-                <span className="font-semibold text-emerald-700">Rank #1 (Preliminary Round)</span>
               </div>
             </div>
+
           </div>
 
-          {/* Card 4: Instant Certificates */}
-          <div className="bg-[#FBF8FF] rounded-2xl p-7 sm:p-9 border border-[#E5E6F0] shadow-sm hover:shadow-xl hover:shadow-[#8A3B91]/5 transition-all duration-300 flex flex-col justify-between group">
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <div className="w-12 h-12 rounded-xl bg-white border border-[#E5E6F0] shadow-xs flex items-center justify-center">
-                  <Award className="w-6 h-6 text-[#8A3B91]" />
+          {/* CHAPTER 4: CERTIFICATION */}
+          <div className="feature-row grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            
+            {/* Visual First on Desktop */}
+            <div className="lg:col-span-7 order-2 lg:order-1 relative">
+              <div className="relative mx-auto max-w-lg lg:max-w-none">
+                
+                {/* Beautiful Certificate Mockup Canvas */}
+                <div className="bg-gradient-to-br from-white to-[#FBF8FF] rounded-3xl p-7 sm:p-9 border-2 border-[#8A3B91]/30 shadow-2xl space-y-4 text-center relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-[#8A3B91]/10 rounded-bl-full pointer-events-none" />
+                  
+                  <div className="w-14 h-14 mx-auto rounded-full bg-[#8A3B91]/10 text-[#8A3B91] flex items-center justify-center">
+                    <Star className="w-7 h-7 fill-[#8A3B91]" />
+                  </div>
+
+                  <div className="text-[10px] font-bold tracking-widest text-[#8A3B91] uppercase">
+                    Official Certificate of Excellence
+                  </div>
+
+                  <h4 className="text-2xl font-display font-extrabold text-[#11193C]">
+                    Devon Vance
+                  </h4>
+
+                  <p className="text-xs text-[#414755] max-w-sm mx-auto leading-relaxed">
+                    Recognized as <strong>Grand Champion (1st Place)</strong> at TechFest 2026 for breakthrough AI systems architecture.
+                  </p>
+
+                  <div className="pt-4 border-t border-[#E5E6F0] flex items-center justify-around text-[10px] text-[#414755]">
+                    <div>
+                      <div className="font-bold text-[#11193C]">Dr. K. Sharma</div>
+                      <div>Convener</div>
+                    </div>
+                    <div className="flex flex-col items-center">
+                      <QrCode className="w-5 h-5 text-[#0056C4] mb-0.5" />
+                      <span className="font-mono text-[9px]">ID: EF-2026-9841</span>
+                    </div>
+                    <div>
+                      <div className="font-bold text-[#11193C]">Prof. D. Vance</div>
+                      <div>Jury Chair</div>
+                    </div>
+                  </div>
                 </div>
-                <Badge variant="purple" size="sm">Stage 04 • Fulfillment</Badge>
+
+                {/* Overlapping Batch status chip */}
+                <div className="absolute -bottom-6 -right-4 sm:-right-6 bg-white rounded-2xl border border-[#E5E6F0] shadow-xl p-3.5 flex items-center gap-3 animate-float-slow z-10">
+                  <div className="w-8 h-8 rounded-lg bg-[#8A3B91]/15 text-[#8A3B91] flex items-center justify-center font-bold">
+                    <Award className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold text-[#11193C]">1,248 Ready</div>
+                    <div className="text-[10px] text-emerald-700 font-semibold">1-Click Dispatch Verified</div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+            {/* Right Narrative */}
+            <div className="lg:col-span-5 order-1 lg:order-2 space-y-6 text-left">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono font-bold tracking-widest text-[#8A3B91] uppercase">
+                  Pillar 04 / Fulfillment
+                </span>
+                <Badge variant="purple" size="sm">Verification</Badge>
               </div>
 
-              <h3 className="text-2xl font-bold text-[#11193C] mb-3 group-hover:text-[#8A3B91] transition-colors">
-                Instant Certificates
+              <h3 className="text-3xl sm:text-4xl font-display font-extrabold text-[#11193C] tracking-tight leading-tight">
+                Instant Tamper-Proof Certificates
               </h3>
-              <p className="text-sm sm:text-base text-[#414755] leading-relaxed mb-6">
-                Stop designing individual certificates manually in Photoshop. Generate high-resolution, personalized certificates with tamper-proof verification links in seconds.
+
+              <p className="text-base text-[#414755] leading-relaxed">
+                Design custom certificates once. Auto-populate winner and participant badges with dynamic coordinate tokens and dispatch vector PDFs with permanent verification links.
               </p>
 
-              {/* Bullet Features */}
-              <ul className="space-y-2.5 mb-8 text-xs sm:text-sm text-[#414755]">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#8A3B91] shrink-0" />
-                  <span><strong>Personalized certificate generation</strong> using modern SVG/PDF coordinate templates</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#8A3B91] shrink-0" />
-                  <span><strong>Special winner certificates</strong> for 1st, 2nd, 3rd, and track honorees</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#8A3B91] shrink-0" />
-                  <span><strong>Certificate distribution</strong> with one-click email blast and public verification URL</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Visual Representation: Miniature Certificate Card Mockup */}
-            <div className="bg-white rounded-xl border border-[#E5E6F0] p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-[#E5E6F0] text-xs">
-                <span className="font-semibold text-[#11193C] flex items-center gap-1.5">
-                  <FileCheck2 className="w-3.5 h-3.5 text-[#8A3B91]" /> Certificate Engine
-                </span>
-                <span className="text-[11px] text-[#8A3B91] font-semibold">
-                  Batch Dispatch: 1,248 Ready
-                </span>
-              </div>
-
-              {/* Realistic Mini Certificate Card */}
-              <div className="relative bg-gradient-to-br from-[#FBF8FF] to-white rounded-lg p-3.5 border-2 border-[#8A3B91]/30 text-center space-y-1 shadow-xs">
-                <div className="w-7 h-7 mx-auto rounded-full bg-[#8A3B91]/15 text-[#8A3B91] flex items-center justify-center">
-                  <Star className="w-4 h-4 fill-[#8A3B91]" />
-                </div>
-                <div className="text-[9px] tracking-widest uppercase font-semibold text-[#8A3B91]">
-                  Certificate of Excellence
-                </div>
-                <div className="text-xs font-bold text-[#11193C]">
-                  Aarav Mehta
-                </div>
-                <div className="text-[9px] text-[#414755]">
-                  First Place Winner • TechFest 2026 Hackathon
+              <div className="space-y-3 pt-2">
+                <div className="flex items-start gap-3">
+                  <div className="w-5 h-5 rounded-full bg-[#8A3B91]/10 text-[#8A3B91] flex items-center justify-center shrink-0 mt-0.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="text-sm text-[#414755]">
+                    <strong className="text-[#11193C]">Cryptographic QR codes</strong> allowing recruiters and universities to verify authenticity.
+                  </div>
                 </div>
 
-                <div className="pt-2 flex items-center justify-between border-t border-[#E5E6F0] text-[8px] text-[#414755]">
-                  <span>ID: EF-2026-TF9942</span>
-                  <span className="flex items-center gap-0.5 text-[#0056C4]">
-                    <QrCode className="w-2.5 h-2.5" /> Verified
-                  </span>
+                <div className="flex items-start gap-3">
+                  <div className="w-5 h-5 rounded-full bg-[#8A3B91]/10 text-[#8A3B91] flex items-center justify-center shrink-0 mt-0.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="text-sm text-[#414755]">
+                    <strong className="text-[#11193C]">Winner distinctions</strong> automatically applying special gold emblems to top rankers.
+                  </div>
                 </div>
-              </div>
-
-              {/* Bottom one-click action pill */}
-              <div className="flex items-center justify-between text-[11px] bg-[#F8F9FD] p-2 rounded border border-[#E5E6F0]">
-                <span className="text-[#414755]">Templates: <strong>Winner & Participant</strong></span>
-                <span className="text-[#8A3B91] font-semibold cursor-pointer">Dispatch All →</span>
               </div>
             </div>
+
           </div>
 
         </div>

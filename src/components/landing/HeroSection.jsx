@@ -1,28 +1,107 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { 
   ArrowRight, 
   Sparkles, 
-  CheckCircle2, 
+  Calendar, 
+  Clock, 
   Users, 
   Trophy, 
   Award, 
-  Calendar, 
-  Clock, 
-  Search, 
-  Filter, 
-  ChevronRight,
-  TrendingUp,
-  ShieldCheck,
-  Zap,
-  BarChart3
+  CheckCircle2, 
+  TrendingUp, 
+  ShieldCheck, 
+  Sliders, 
+  QrCode,
+  Flame,
+  Star
 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 
+gsap.registerPlugin(ScrollTrigger);
+
 export function HeroSection() {
-  const scrollToFeatures = (e) => {
+  const compRef = useRef(null);
+  const headlineRef = useRef(null);
+  const compositionRef = useRef(null);
+
+  useEffect(() => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    const ctx = gsap.context(() => {
+      // 1. Staggered headline entrance
+      gsap.fromTo(
+        '.hero-line',
+        { y: 60, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 1.1,
+          stagger: 0.16,
+          ease: 'power3.out',
+        }
+      );
+
+      // 2. Eyebrow badge and subtitle fade in
+      gsap.fromTo(
+        ['.hero-badge', '.hero-sub', '.hero-ctas', '.hero-micro'],
+        { y: 30, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.9,
+          stagger: 0.12,
+          ease: 'power2.out',
+          delay: 0.3,
+        }
+      );
+
+      // 3. Floating cards sequential depth entrance
+      gsap.fromTo(
+        '.hero-float-card',
+        { y: 80, opacity: 0, scale: 0.92 },
+        {
+          y: 0,
+          opacity: 1,
+          scale: 1,
+          duration: 1.3,
+          stagger: 0.15,
+          ease: 'expo.out',
+          delay: 0.45,
+        }
+      );
+
+      // 4. Parallax shift on scroll for floating cards
+      gsap.to('.hero-float-parallax-1', {
+        y: -40,
+        scrollTrigger: {
+          trigger: compRef.current,
+          start: 'top top',
+          end: 'bottom top',
+          scrub: 1.2,
+        },
+      });
+
+      gsap.to('.hero-float-parallax-2', {
+        y: 45,
+        scrollTrigger: {
+          trigger: compRef.current,
+          start: 'top top',
+          end: 'bottom top',
+          scrub: 1.5,
+        },
+      });
+    }, compRef);
+
+    return () => ctx.revert();
+  }, []);
+
+  const handleScrollTo = (e, href) => {
     e.preventDefault();
-    const element = document.querySelector('#features');
+    const element = document.querySelector(href);
     if (element) {
       const navOffset = 80;
       const elementPosition = element.getBoundingClientRect().top;
@@ -30,270 +109,248 @@ export function HeroSection() {
       window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
     }
   };
-
-  const scrollToCTA = (e) => {
-    e.preventDefault();
-    const element = document.querySelector('#cta');
-    if (element) {
-      const navOffset = 80;
-      const elementPosition = element.getBoundingClientRect().top;
-      const offsetPosition = elementPosition + window.pageYOffset - navOffset;
-      window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
-    }
-  };
-
-  const recentRegistrations = [
-    { name: 'Aarav Mehta', team: 'NeuralHackers', college: 'MIT CS Society', track: 'AI & Data', status: 'Verified', time: '4m ago' },
-    { name: 'Elena Rostova', team: 'SolanaSquad', college: 'Stanford Tech', track: 'Web3 & Security', status: 'Verified', time: '12m ago' },
-    { name: 'Priya Sharma', team: 'EcoSprint', college: 'IIT Delhi Devs', track: 'CleanTech', status: 'Pending Review', time: '28m ago' },
-  ];
 
   return (
-    <section id="hero" className="relative pt-8 pb-20 md:pt-14 md:pb-28 overflow-hidden">
-      {/* Background radial glows */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[550px] -z-10 pointer-events-none opacity-60">
-        <div className="absolute -top-24 left-1/4 w-96 h-96 bg-[#0056C4]/12 rounded-full blur-3xl" />
-        <div className="absolute top-12 right-1/4 w-96 h-96 bg-[#8A3B91]/10 rounded-full blur-3xl" />
+    <section 
+      ref={compRef}
+      id="hero" 
+      className="relative pt-28 pb-20 md:pt-36 md:pb-32 overflow-hidden bg-mesh-radial"
+    >
+      {/* Decorative ambient blurred orbs inspired by creative agencies */}
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[650px] -z-10 pointer-events-none">
+        <div className="absolute -top-10 left-10 w-[500px] h-[500px] bg-[#0056C4]/12 rounded-full blur-[120px] animate-pulse-soft" />
+        <div className="absolute top-40 right-10 w-[450px] h-[450px] bg-[#8A3B91]/10 rounded-full blur-[140px] animate-pulse-soft" />
+        <div className="absolute bottom-10 left-1/3 w-[380px] h-[380px] bg-[#4155BA]/8 rounded-full blur-[100px]" />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-          
-          {/* Left Column: Hero Text Content (7 cols on lg) */}
-          <div className="lg:col-span-7 flex flex-col items-start text-left space-y-6">
-            
-            {/* Eyebrow Label */}
-            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/90 border border-[#E5E6F0] shadow-xs">
-              <span className="flex h-2 w-2 rounded-full bg-[#0056C4] animate-pulse" />
-              <span className="text-xs font-semibold tracking-wider uppercase text-[#0056C4]">
-                ONE PLATFORM. COMPLETE EVENT MANAGEMENT.
-              </span>
-            </div>
+        
+        {/* Top Eyebrow Badge: Supporting Headline */}
+        <div className="hero-badge flex justify-center md:justify-start mb-6">
+          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-[#E5E6F0] shadow-xs">
+            <span className="flex h-2 w-2 rounded-full bg-[#0056C4] animate-ping" />
+            <span className="text-xs font-bold tracking-widest uppercase text-[#0056C4]">
+              Plan. Conduct. Evaluate. Certify.
+            </span>
+            <span className="hidden sm:inline text-xs text-[#E5E6F0]">|</span>
+            <span className="hidden sm:inline text-xs font-medium text-[#414755]">
+              Full Lifecycle OS
+            </span>
+          </div>
+        </div>
 
+        {/* Hero Grid: Left Content (6.5 cols), Right Visual (5.5 cols) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+          
+          {/* Left Column: Oversized Editorial Typography & Narrative */}
+          <div className="lg:col-span-7 flex flex-col items-center md:items-start text-center md:text-left space-y-7 z-10">
+            
             {/* Main Headline */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#11193C] tracking-tight leading-[1.12]">
-              Plan. Conduct. <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0056C4] via-[#4155BA] to-[#8A3B91]">
-                Evaluate. Certify.
+            <h1 
+              ref={headlineRef}
+              className="text-5xl sm:text-7xl lg:text-8xl font-display font-extrabold tracking-tight text-[#11193C] leading-[0.98]"
+            >
+              <span className="hero-line block">Your Events.</span>
+              <span className="hero-line block text-[#4155BA]">Your Stage.</span>
+              <span className="hero-line block text-transparent bg-clip-text bg-gradient-to-r from-[#0056C4] via-[#4155BA] to-[#8A3B91]">
+                Everything in Flow.
               </span>
             </h1>
 
-            {/* Subtitle */}
-            <p className="text-lg sm:text-xl text-[#414755] leading-relaxed max-w-2xl font-normal">
-              From the first registration to the final certificate, manage every stage of your event in one organized workspace.
+            {/* Description */}
+            <p className="hero-sub text-lg sm:text-xl text-[#414755] leading-relaxed max-w-xl font-normal">
+              One powerful workspace to manage every stage of your event — from the first registration to the final certificate.
             </p>
 
             {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-2 w-full sm:w-auto">
+            <div className="hero-ctas flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full sm:w-auto pt-2">
               <Button
                 href="#cta"
-                onClick={scrollToCTA}
-                variant="primary"
-                size="lg"
+                onClick={(e) => handleScrollTo(e, '#cta')}
+                variant="heroPrimary"
+                size="xl"
                 icon={ArrowRight}
-                className="shadow-lg shadow-[#0056C4]/25"
+                className="group"
               >
-                Get Started →
+                Start Your Journey
               </Button>
               <Button
                 href="#features"
-                onClick={scrollToFeatures}
-                variant="secondary"
-                size="lg"
+                onClick={(e) => handleScrollTo(e, '#features')}
+                variant="heroSecondary"
+                size="xl"
               >
-                Explore Features
+                Explore EventFlow
               </Button>
             </div>
 
-            {/* Supporting Micro-Message */}
-            <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-4 text-sm text-[#414755]">
-              <div className="flex items-center gap-2 font-medium text-[#11193C]">
+            {/* Supporting Micro-Notes with Trust Metrics */}
+            <div className="hero-micro pt-4 flex flex-wrap items-center justify-center md:justify-start gap-6 text-xs text-[#414755] font-medium border-t border-[#E5E6F0]/80 w-full">
+              <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#0056C4]" />
-                <span>Everything your event needs. Nothing you don't.</span>
+                <span>Zero spreadsheet chaos</span>
               </div>
-              <span className="hidden sm:inline text-[#E5E6F0]">•</span>
-              <span className="text-xs text-[#414755]/80">Zero manual spreadsheets required</span>
-            </div>
-
-            {/* Trust Stat Pills */}
-            <div className="pt-6 border-t border-[#E5E6F0]/80 w-full grid grid-cols-3 gap-4">
-              <div>
-                <div className="text-2xl font-bold text-[#11193C]">100%</div>
-                <div className="text-xs font-medium text-[#414755]">Centralized Lifecycle</div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#8A3B91]" />
+                <span>Multi-criteria digital judging</span>
               </div>
-              <div>
-                <div className="text-2xl font-bold text-[#0056C4]">1-Click</div>
-                <div className="text-xs font-medium text-[#414755]">Certificate Generation</div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-[#8A3B91]">Real-time</div>
-                <div className="text-xs font-medium text-[#414755]">Leaderboard & Scores</div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#4155BA]" />
+                <span>Instant QR certificates</span>
               </div>
             </div>
 
           </div>
 
-          {/* Right Column: Product Interface Preview (5 cols on lg) */}
-          <div className="lg:col-span-5 w-full">
+          {/* Right Column: Outcrowd-Inspired Multi-Layered Floating Composition */}
+          <div 
+            ref={compositionRef}
+            className="lg:col-span-5 relative w-full pt-6 lg:pt-0"
+          >
             <div className="relative mx-auto max-w-lg lg:max-w-none">
               
-              {/* Outer decorative gradient glow */}
-              <div className="absolute -inset-1.5 bg-gradient-to-tr from-[#0056C4]/25 via-[#4155BA]/20 to-[#8A3B91]/30 rounded-3xl blur-xl opacity-70 -z-10" />
+              {/* Outer decorative ambient gradient glow */}
+              <div className="absolute -inset-4 bg-gradient-to-tr from-[#0056C4]/20 via-[#4155BA]/25 to-[#8A3B91]/25 rounded-[36px] blur-2xl opacity-75 -z-10" />
 
-              {/* Product Dashboard Card Container */}
-              <div className="bg-white rounded-2xl border border-[#E5E6F0] shadow-2xl overflow-hidden text-left transition-all duration-300 hover:shadow-3xl">
+              {/* 1. Main Centerpiece Dashboard Card (Layer 1) */}
+              <div className="hero-float-card relative bg-white/95 backdrop-blur-xl rounded-3xl border border-[#E5E6F0] shadow-2xl p-6 space-y-5 text-left transform transition-transform duration-500 hover:rotate-0 -rotate-1">
                 
-                {/* Mock Window Header */}
-                <div className="bg-[#F8F9FD] border-b border-[#E5E6F0] px-4 py-3 flex items-center justify-between">
+                {/* Header Window Chrome */}
+                <div className="flex items-center justify-between pb-3 border-b border-[#E5E6F0]">
                   <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full bg-[#FF5F56] border border-[#E0443E]/50" />
-                    <div className="w-3 h-3 rounded-full bg-[#FFBD2E] border border-[#DEA123]/50" />
-                    <div className="w-3 h-3 rounded-full bg-[#27C93F] border border-[#1AAB29]/50" />
-                    <span className="ml-2 text-xs font-semibold text-[#414755] tracking-tight">
-                      eventflow.app/organizer/techfest-2026
+                    <span className="w-3 h-3 rounded-full bg-[#FF5F56]" />
+                    <span className="w-3 h-3 rounded-full bg-[#FFBD2E]" />
+                    <span className="w-3 h-3 rounded-full bg-[#27C93F]" />
+                    <span className="ml-2 text-xs font-bold text-[#11193C] tracking-tight">
+                      TechFest 2026 • Live Workspace
                     </span>
                   </div>
-                  <Badge variant="success" size="sm" dot>Live System</Badge>
+                  <Badge variant="blue" size="sm" dot>Round 2 Live</Badge>
                 </div>
 
-                {/* Dashboard Main Body */}
-                <div className="p-5 space-y-5">
-                  
-                  {/* Event Title Banner */}
-                  <div className="flex items-start justify-between pb-3 border-b border-[#E5E6F0]">
+                {/* Event Key Stats Row */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-[#F8F9FD] border border-[#E5E6F0]">
+                    <div className="text-[11px] font-medium text-[#414755]">Verified Participants</div>
+                    <div className="text-xl font-display font-extrabold text-[#11193C] mt-0.5">1,248</div>
+                    <div className="mt-1 flex items-center gap-1 text-[10px] text-emerald-700 font-semibold">
+                      <TrendingUp className="w-3 h-3" /> +18% past 24 hrs
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-[#F8F9FD] border border-[#E5E6F0]">
+                    <div className="text-[11px] font-medium text-[#414755]">Active Teams</div>
+                    <div className="text-xl font-display font-extrabold text-[#11193C] mt-0.5">312</div>
+                    <div className="mt-1 text-[10px] text-[#8A3B91] font-semibold">
+                      4 Innovation Tracks
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Activity Item */}
+                <div className="p-3 rounded-2xl bg-[#FBF8FF] border border-[#0056C4]/15 flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#0056C4] to-[#4155BA] text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                      <Trophy className="w-4 h-4" />
+                    </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg font-bold text-[#11193C]">TechFest 2026</span>
-                        <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-[#0056C4]/10 text-[#0056C4]">
-                          Annual Flagship
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3 text-xs text-[#414755] mt-1">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-[#0056C4]" /> March 28–30, 2026
-                        </span>
-                        <span className="text-[#E5E6F0]">•</span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-[#8A3B91]" /> Registration Closes in 4d
-                        </span>
-                      </div>
-                    </div>
-                    <Badge variant="blue" size="sm">Round 2 Ready</Badge>
-                  </div>
-
-                  {/* High Level Metrics Cards */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="bg-[#FBF8FF] rounded-xl p-3 border border-[#E5E6F0]/80">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-[#414755]">Total Participants</span>
-                        <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-                      </div>
-                      <div className="text-xl font-bold text-[#11193C] mt-1">1,248 <span className="text-xs font-normal text-[#414755]">/ 1,500</span></div>
-                      <div className="mt-2 w-full bg-[#E5E6F0] h-1.5 rounded-full overflow-hidden">
-                        <div className="bg-[#0056C4] h-full rounded-full" style={{ width: '83.2%' }}></div>
-                      </div>
-                      <div className="flex justify-between text-[10px] text-[#414755] mt-1">
-                        <span>83% Capacity</span>
-                        <span className="text-emerald-700 font-semibold">+18% today</span>
-                      </div>
-                    </div>
-
-                    <div className="bg-[#FBF8FF] rounded-xl p-3 border border-[#E5E6F0]/80">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-[#414755]">Registered Teams</span>
-                        <Users className="w-3.5 h-3.5 text-[#8A3B91]" />
-                      </div>
-                      <div className="text-xl font-bold text-[#11193C] mt-1">312</div>
-                      <div className="mt-2 flex items-center gap-1 text-[11px] text-[#414755]">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                        <span>284 Verified</span>
-                        <span className="mx-1 text-[#E5E6F0]">|</span>
-                        <span className="w-2 h-2 rounded-full bg-amber-400"></span>
-                        <span>28 Pending</span>
-                      </div>
-                      <div className="text-[10px] text-[#8A3B91] font-medium mt-1">
-                        4 Multi-Disciplinary Tracks
-                      </div>
+                      <div className="font-bold text-[#11193C]">Keynote & Pitch Finalists</div>
+                      <div className="text-[11px] text-[#414755]">Main Auditorium • Sat, 10:00 AM</div>
                     </div>
                   </div>
+                  <span className="text-[10px] font-bold text-[#0056C4] bg-white px-2 py-1 rounded-lg border border-[#E5E6F0]">
+                    450 RSVPs
+                  </span>
+                </div>
 
-                  {/* Upcoming Event Schedule Banner */}
-                  <div className="bg-gradient-to-r from-[#0056C4]/5 to-[#8A3B91]/5 rounded-xl p-3 border border-[#0056C4]/15 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-white shadow-xs border border-[#E5E6F0] flex items-center justify-center shrink-0">
-                        <Trophy className="w-4 h-4 text-[#0056C4]" />
+                {/* Mini Participant Live Row */}
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-[#414755] uppercase tracking-wider">
+                    <span>Recent Intake</span>
+                    <span className="text-[#0056C4] cursor-pointer">Live Feed • 4m ago</span>
+                  </div>
+
+                  <div className="flex items-center justify-between p-2 rounded-xl bg-white border border-[#E5E6F0] text-xs">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 rounded-full bg-[#0056C4]/10 text-[#0056C4] font-bold text-[10px] flex items-center justify-center">
+                        AM
                       </div>
                       <div>
-                        <div className="text-xs font-semibold text-[#11193C]">Upcoming: Grand Keynote & Hackathon Kickoff</div>
-                        <div className="text-[11px] text-[#414755]">Main Auditorium • Sat, 10:00 AM • 450 RSVPs</div>
+                        <div className="font-semibold text-[#11193C] text-[11px]">Aarav Mehta</div>
+                        <div className="text-[10px] text-[#414755]">Team NeuralHackers • MIT CS</div>
                       </div>
                     </div>
-                    <span className="text-[11px] font-semibold text-[#0056C4] bg-white px-2 py-1 rounded border border-[#E5E6F0] shrink-0">
-                      Syncs to Calendar
+                    <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                      Verified
                     </span>
                   </div>
-
-                  {/* Recent Activity / Participant Stream */}
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#11193C]">
-                        Recent Registrations
-                      </span>
-                      <span className="text-[11px] font-semibold text-[#0056C4] hover:underline cursor-pointer">
-                        View All (1,248)
-                      </span>
-                    </div>
-
-                    <div className="space-y-2">
-                      {recentRegistrations.map((item, index) => (
-                        <div
-                          key={index}
-                          className="flex items-center justify-between p-2.5 rounded-lg bg-[#F8F9FD] hover:bg-[#F3F4FB] border border-[#E5E6F0]/60 transition-colors text-xs"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#0056C4] to-[#4155BA] text-white flex items-center justify-center font-bold text-[10px] shrink-0">
-                              {item.name.charAt(0)}
-                            </div>
-                            <div className="truncate">
-                              <div className="font-semibold text-[#11193C] truncate">{item.name} <span className="font-normal text-[#414755]">({item.team})</span></div>
-                              <div className="text-[10px] text-[#414755] truncate">{item.college} • <span className="text-[#0056C4]">{item.track}</span></div>
-                            </div>
-                          </div>
-                          
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
-                              item.status === 'Verified'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-amber-50 text-amber-700 border border-amber-200'
-                            }`}>
-                              {item.status}
-                            </span>
-                            <span className="text-[10px] text-[#414755]/70">{item.time}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Quick Action Footer inside Card */}
-                  <div className="pt-2 flex items-center justify-between text-xs border-t border-[#E5E6F0]">
-                    <div className="flex items-center gap-2 text-[#414755]">
-                      <Award className="w-3.5 h-3.5 text-[#8A3B91]" />
-                      <span>Certificates: <strong>3 Auto-rules active</strong></span>
-                    </div>
-                    <span className="text-[#0056C4] font-medium text-[11px] flex items-center gap-0.5">
-                      Open Evaluation Grid <ChevronRight className="w-3 h-3" />
-                    </span>
-                  </div>
-
                 </div>
 
+              </div>
+
+              {/* 2. Floating Card: Live Registration Counter & Circular Progress (Top Right) */}
+              <div className="hero-float-card hero-float-parallax-1 absolute -top-10 -right-6 sm:-right-8 bg-white/95 backdrop-blur-xl rounded-2xl border border-[#E5E6F0] shadow-xl p-4 hidden sm:flex items-center gap-3.5 z-20 animate-float-slow">
+                <div className="relative w-12 h-12 flex items-center justify-center">
+                  <svg className="w-12 h-12 -rotate-90" viewBox="0 0 36 36">
+                    <path
+                      className="text-[#E5E6F0]"
+                      strokeWidth="3.5"
+                      stroke="currentColor"
+                      fill="none"
+                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                    />
+                    <path
+                      className="text-[#0056C4]"
+                      strokeDasharray="83, 100"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      stroke="currentColor"
+                      fill="none"
+                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                    />
+                  </svg>
+                  <span className="absolute text-[11px] font-extrabold text-[#11193C]">83%</span>
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-[#11193C]">Capacity Reached</div>
+                  <div className="text-[11px] text-[#414755]">1,248 / 1,500 Seats</div>
+                  <div className="text-[10px] font-semibold text-[#0056C4]">Auto-Waitlist On</div>
+                </div>
+              </div>
+
+              {/* 3. Floating Card: Digital Judging Rubric Status (Top Left) */}
+              <div className="hero-float-card hero-float-parallax-2 absolute top-1/3 -left-6 sm:-left-10 bg-white/95 backdrop-blur-xl rounded-2xl border border-[#E5E6F0] shadow-xl p-3.5 hidden sm:flex items-center gap-3 z-20 animate-float-reverse">
+                <div className="w-10 h-10 rounded-xl bg-[#8A3B91]/15 text-[#8A3B91] flex items-center justify-center font-bold">
+                  <Sliders className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-[#11193C]">Judge Consensus</div>
+                  <div className="text-[11px] text-[#414755]">5 of 5 Panels Submitted</div>
+                  <div className="flex items-center gap-1 text-[10px] font-bold text-[#8A3B91]">
+                    <Star className="w-3 h-3 fill-[#8A3B91]" /> Rank #1: ApexAI (29.5/30)
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. Floating Card: Official Tamper-Proof Certificate Badge (Bottom Right) */}
+              <div className="hero-float-card absolute -bottom-8 -right-4 sm:-right-6 bg-white/95 backdrop-blur-xl rounded-2xl border border-[#8A3B91]/30 shadow-xl p-3.5 flex items-center gap-3 z-20 animate-float-slow">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#8A3B91] to-[#4155BA] text-white flex items-center justify-center shadow-sm">
+                  <Award className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-[#11193C]">Certificate Ready</div>
+                  <div className="text-[11px] text-[#414755]">Dean's Digital Signature</div>
+                  <div className="flex items-center gap-1 text-[10px] font-semibold text-[#0056C4]">
+                    <QrCode className="w-3 h-3" /> Cryptographically Sealed
+                  </div>
+                </div>
               </div>
 
             </div>
           </div>
 
         </div>
+
       </div>
     </section>
   );
