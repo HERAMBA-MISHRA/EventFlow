@@ -2,7 +2,7 @@
 
 **Project Name**: EventFlow  
 **Tagline**: Plan. Conduct. Evaluate. Certify.  
-**Tech Stack**: React 19, Vite 8, Tailwind CSS v4, React Router v7, GSAP + ScrollTrigger, Node.js, Express 5, Mongoose 9, MongoDB Atlas  
+**Tech Stack**: React 19, Vite 8, Tailwind CSS v4, React Router v7, GSAP + ScrollTrigger, Node.js, Express 5, Mongoose 9, MongoDB Atlas, Argon2id, Zod, express-session, connect-mongo  
 **Repository Branch**: `main`
 
 ---
@@ -30,7 +30,7 @@
 - **Security & Environment**: `.env` strictly excluded from Git, `.env.example` provided with safe placeholders.
 - **Automated Test Suite**: `npm run test:server` verifying host masking, missing URI errors, placeholder checks, and health responses.
 
-### Block 1: Premium Login & Signup Frontend (Current Block)
+### Block 1: Premium Login & Signup Frontend
 - **Routing**: Configured React Router v7 in `src/App.jsx`:
   - `/` → Landing Page
   - `/login` → Login Page
@@ -47,48 +47,67 @@
   - Show/hide password toggle with accessible `aria-label` and `type="button"`.
   - Non-functional visual "Remember this browser" checkbox (no persistent storage).
   - Forgot password non-functional explanatory note.
-  - Clear development-state message upon submission: *"Authentication will be available once backend integration is complete."*
 - **Signup Experience (`SignupPage.jsx`)**:
   - Full Name, Email, Password, and Confirm Password fields.
   - Dedicated `PasswordRequirements` component displaying real-time compliance for:
     - Minimum 12 characters, maximum 128 characters.
     - Passphrases and spaces welcomed.
     - Password confirmation match status.
-  - Field-level validation and error messages.
-  - Clear development-state message upon submission: *"Account creation will be available once backend integration is complete."*
-- **Frontend Security Preparation**:
-  - Zero credentials or tokens stored in `localStorage` or `sessionStorage`.
-  - No fake authentication simulation, fake redirects, or bypass mechanisms.
-  - Passwords are never logged or exposed in error messages.
+- **Frontend Security Boundary**: Zero credentials or tokens stored in `localStorage` or `sessionStorage`. Passwords are never logged or exposed.
+
+### Block 2: Secure Organizer Authentication Backend (Completed)
+- **Organizer Model (`server/models/Organizer.js`)**:
+  - Strict Mongoose schema with fields: `name`, `email` (normalized, lowercase, trimmed, unique indexed), `passwordHash`, `role` (strictly immutable enum `['organizer']`, default `'organizer'`), and timestamps (`createdAt`, `updatedAt`).
+  - Serializer (`toSafeObject()`) permanently strips `passwordHash` and Mongoose versioning (`__v`) from API outputs.
+- **Password Security (`server/utils/password.js`)**:
+  - Implements **Argon2id** (`argon2.argon2id`) aligned with OWASP Password Storage guidelines (19 MiB memory, 2 iterations, 1 parallelism).
+  - Enforces 12–128 character policy; preserves whitespace and passphrases without silent truncation.
+  - Constant-time verification on unknown accounts using dummy Argon2id hash to mitigate user enumeration and timing attacks.
+- **Zod Request Validation (`server/validators/auth.js`)**:
+  - Runtime validation for `/signup` and `/login` payloads.
+  - Rejects nested object query operators (`$gt`, `$ne`, `$where`) to block NoSQL injection.
+  - Whitelists only safe, validated fields before passing to database queries.
+- **Server-Side Session Management (`server/config/session.js`)**:
+  - Backed by MongoDB via `connect-mongo` (`sessions` collection, 24-hour TTL, native TTL indexing).
+  - Custom session cookie (`eventflow.sid`), `httpOnly: true`, `sameSite: 'lax'`, `rolling: true`, and `secure: true` in production over HTTPS.
+  - Session regeneration upon successful login to thwart session fixation.
+  - Full session invalidation on logout with cookie clearing.
+- **CSRF Protection (`server/middleware/csrf.js`)**:
+  - Double-submit CSRF protection powered by `csrf-csrf`.
+  - Token is cryptographically bound to session identifier.
+  - Endpoint `GET /api/auth/csrf` provides tokens for SPAs and sets `eventflow.csrf-token`.
+  - Enforced on all mutating routes (`POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`).
+- **Security Middleware (`server/middleware/security.js`, `server/middleware/rateLimiter.js`)**:
+  - `helmet`: Secure HTTP headers (XSS, Sniffing, Frameguard, etc.).
+  - `cors`: Explicit trusted origin allowlist (`http://localhost:5173`, `http://127.0.0.1:5173`) with `credentials: true`.
+  - Request body size limits: 10kb JSON and urlencoded limits to prevent payload DoS.
+  - Rate limiting: Strict limiter (10 attempts / 15 minutes) on sensitive auth endpoints.
+- **Implemented API Endpoints**:
+  - `GET /api/auth/csrf`: Issues CSRF token and initializes session cookie.
+  - `POST /api/auth/signup`: Registers organizer, hashes password with Argon2id, creates organizer (does not auto-login).
+  - `POST /api/auth/login`: Verifies credentials, regenerates session ID, stores organizer session, returns fresh CSRF token.
+  - `POST /api/auth/logout`: Destroys server-side session, clears `eventflow.sid` cookie.
+  - `GET /api/auth/me`: Authenticated profile endpoint protected by `requireAuth` (401 when unauthenticated).
+- **Automated Test Suite (`server/test/auth.test.js`)**:
+  - 20 comprehensive test scenarios covering all positive, negative, security, and edge cases against an isolated test database (`eventflow_automated_test`).
+  - **Result: 20 Passed, 0 Failed.**
 
 ---
 
 ## 2. Pending Work (Next Development Block)
 
-### Block 1.2: Authentication Backend & API Integration
-- User schema & Mongoose model (`User.js`):
-  - Fields: `name`, `email`, `passwordHash`, `role`, `createdAt`.
-  - Unique email indexing and validation.
-- Password Security:
-  - Strong hashing with `bcrypt` (minimum 10-12 salt rounds).
-  - Enforcement of password policy on server side.
-- Token & Session Strategy:
-  - JWT generation or secure httpOnly cookie session.
-  - Refresh token rotation (if configured).
-- API Endpoints:
-  - `POST /api/auth/register`: User registration with validation and duplicate prevention.
-  - `POST /api/auth/login`: User authentication with rate limiting.
-  - `GET /api/auth/me`: Authenticated session verification.
-- Frontend API Integration:
-  - Connect `LoginPage` and `SignupPage` to backend endpoints.
-  - Handle actual authentication states, loading spinners, and network error handling.
-- Protected Routes:
-  - Auth context & private route guards for the internal organizer dashboard.
+### Block 3: Frontend API Integration & Organizer State Management
+- Connect React frontend (`LoginPage.jsx`, `SignupPage.jsx`) to backend auth endpoints (`/api/auth/*`).
+- Create an Auth Context / Hook (`useAuth`) to manage organizer session state in the React client.
+- Implement CSRF token fetching and inclusion in API requests (`x-csrf-token`).
+- Display live field validation errors, submission loading states, and error alerts.
+- Set up protected routing for the Organizer Dashboard (`/dashboard`).
 
 ---
 
 ## 3. Verification & Build Health
 
-- **Frontend Production Build**: `npm run build` succeeds in **< 1s** with **0 errors**.
-- **Server Test Suite**: `npm run test:server` passes (5/5 tests).
-- **Auth Frontend Test Suite**: `node server/test/auth-frontend.test.js` passes (6/6 tests).
+- **Frontend Production Build**: `npm run build` succeeds in **844ms** with **0 errors**.
+- **Server DB & Health Test Suite**: `npm run test:server` passes (**5/5 tests**).
+- **Server Auth Test Suite**: `npm run test:auth` passes (**20/20 tests**).
+- **Frontend Security Boundary**: React source (`src/`) remained completely untouched during Block 2.

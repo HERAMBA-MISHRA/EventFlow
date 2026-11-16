@@ -60,11 +60,13 @@ export const connectDB = async () => {
   const sanitizedHost = getSanitizedHost(uri);
 
   try {
+    const targetDb = process.env.MONGODB_DB_NAME || 'eventflow';
     const connection = await mongoose.connect(uri, {
+      dbName: targetDb,
       serverSelectionTimeoutMS: 5000, // Timeout after 5 seconds instead of hanging
     });
 
-    console.log(`[MongoDB] Successfully connected to database: ${connection.connection.host || sanitizedHost}`);
+    console.log(`[MongoDB] Successfully connected to database: ${connection.connection.name || targetDb} on host [${sanitizedHost}]`);
     return connection;
   } catch (error) {
     console.error(`[MongoDB] Connection error on host [${sanitizedHost}]: ${error.message}`);
