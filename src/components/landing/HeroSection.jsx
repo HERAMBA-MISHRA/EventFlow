@@ -159,8 +159,7 @@ export function HeroSection() {
             {/* CTA Buttons with Brand Orange Primary */}
             <div className="hero-ctas flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full sm:w-auto pt-2">
               <Button
-                href="#cta"
-                onClick={(e) => handleScrollTo(e, '#cta')}
+                to="/signup"
                 variant="heroPrimary"
                 size="xl"
                 icon={ArrowRight}

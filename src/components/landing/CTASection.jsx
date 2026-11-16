@@ -71,12 +71,12 @@ export function CTASection() {
             {/* Action Buttons */}
             <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
               <Button
+                to="/signup"
                 variant="white"
                 size="xl"
                 icon={ArrowRight}
                 iconPosition="right"
                 className="w-full sm:w-auto shadow-2xl text-[#E64B24]"
-                onClick={() => {}}
               >
                 Get Started
               </Button>

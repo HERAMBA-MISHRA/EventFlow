@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { Menu, X, ArrowRight } from 'lucide-react';
 import { Button } from '../ui/Button';
 
 export function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const location = useLocation();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -25,6 +27,12 @@ export function Navbar() {
   const handleScrollTo = (e, href) => {
     e.preventDefault();
     setMobileMenuOpen(false);
+
+    if (location.pathname !== '/') {
+      window.location.href = `/${href}`;
+      return;
+    }
+
     const element = document.querySelector(href);
     if (element) {
       const navOffset = 90;
@@ -50,9 +58,13 @@ export function Navbar() {
         <div className="flex items-center justify-between">
           
           {/* Brand Logo using Official Transparent Asset */}
-          <a
-            href="#hero"
-            onClick={(e) => handleScrollTo(e, '#hero')}
+          <Link
+            to="/"
+            onClick={(e) => {
+              if (location.pathname === '/') {
+                handleScrollTo(e, '#hero');
+              }
+            }}
             className="flex items-center group focus:outline-none"
             aria-label="EventFlow Home"
           >
@@ -63,7 +75,7 @@ export function Navbar() {
                 className="h-full w-auto max-w-[170px] sm:max-w-[195px] object-contain select-none"
               />
             </div>
-          </a>
+          </Link>
 
           {/* Center: Capsule Floating Nav Bar */}
           <nav className="hidden md:flex items-center gap-1 bg-white/85 backdrop-blur-md border border-[#EBE6E2] rounded-full px-5 py-2 shadow-xs hover:border-[#DDD7D1] transition-colors">
@@ -79,17 +91,16 @@ export function Navbar() {
             ))}
           </nav>
 
-          {/* Right: Actions */}
+          {/* Right: Actions (Connected to /login and /signup) */}
           <div className="hidden md:flex items-center gap-3">
-            <button
-              type="button"
+            <Link
+              to="/login"
               className="text-xs font-bold text-[#414755] hover:text-[#091B39] px-4 py-2 rounded-full hover:bg-black/5 transition-colors"
             >
               Sign In
-            </button>
+            </Link>
             <Button
-              href="#cta"
-              onClick={(e) => handleScrollTo(e, '#cta')}
+              to="/signup"
               variant="primary"
               size="md"
               icon={ArrowRight}
@@ -104,7 +115,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2.5 rounded-2xl bg-white/90 border border-[#EBE6E2] text-[#091B39] shadow-xs hover:bg-white focus:outline-none"
+              className="p-2.5 rounded-2xl bg-white/90 border border-[#EBE6E2] text-[#091B39] shadow-xs hover:bg-white focus:outline-none cursor-pointer"
               aria-label="Toggle navigation"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -131,15 +142,16 @@ export function Navbar() {
           </div>
 
           <div className="pt-4 border-t border-[#EBE6E2] flex flex-col gap-3">
-            <button
-              type="button"
-              className="w-full py-3 text-center text-sm font-bold text-[#414755] rounded-full bg-white border border-[#EBE6E2]"
+            <Link
+              to="/login"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-full py-3 text-center text-sm font-bold text-[#414755] rounded-full bg-white border border-[#EBE6E2] block hover:text-[#091B39] transition-colors"
             >
               Sign In
-            </button>
+            </Link>
             <Button
-              href="#cta"
-              onClick={(e) => handleScrollTo(e, '#cta')}
+              to="/signup"
+              onClick={() => setMobileMenuOpen(false)}
               variant="primary"
               size="lg"
               className="w-full"

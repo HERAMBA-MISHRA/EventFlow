@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 
 export function Button({
   children,
@@ -9,6 +10,7 @@ export function Button({
   iconPosition = 'right',
   onClick,
   href,
+  to,
   ...props
 }) {
   const baseStyles = 'inline-flex items-center justify-center font-semibold transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer';
@@ -45,6 +47,16 @@ export function Button({
   };
 
   const combinedStyles = `${baseStyles} ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${className}`;
+
+  if (to) {
+    return (
+      <Link to={to} className={combinedStyles} {...props}>
+        {Icon && iconPosition === 'left' && <Icon className="w-4 h-4 shrink-0 transition-transform group-hover:-translate-x-0.5" />}
+        <span>{children}</span>
+        {Icon && iconPosition === 'right' && <Icon className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-1" />}
+      </Link>
+    );
+  }
 
   if (href) {
     return (
