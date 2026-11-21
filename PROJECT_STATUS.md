@@ -2,7 +2,7 @@
 
 **Project Name**: EventFlow  
 **Tagline**: Plan. Conduct. Evaluate. Certify.  
-**Tech Stack**: React 19, Vite 8, Tailwind CSS v4, React Router v7, GSAP + ScrollTrigger, Node.js, Express 5, Mongoose 9, MongoDB Atlas, Argon2id, Zod, express-session, connect-mongo  
+**Tech Stack**: React 19, Vite 8, Tailwind CSS v4, React Router v7, GSAP + ScrollTrigger, Node.js, Express 5, Mongoose 9, MongoDB Atlas, Argon2id, Zod, express-session, connect-mongo, csrf-csrf  
 **Repository Branch**: `main`
 
 ---
@@ -55,7 +55,7 @@
     - Password confirmation match status.
 - **Frontend Security Boundary**: Zero credentials or tokens stored in `localStorage` or `sessionStorage`. Passwords are never logged or exposed.
 
-### Block 2: Secure Organizer Authentication Backend (Completed)
+### Block 2: Secure Organizer Authentication Backend
 - **Organizer Model (`server/models/Organizer.js`)**:
   - Strict Mongoose schema with fields: `name`, `email` (normalized, lowercase, trimmed, unique indexed), `passwordHash`, `role` (strictly immutable enum `['organizer']`, default `'organizer'`), and timestamps (`createdAt`, `updatedAt`).
   - Serializer (`toSafeObject()`) permanently strips `passwordHash` and Mongoose versioning (`__v`) from API outputs.
@@ -82,32 +82,68 @@
   - `cors`: Explicit trusted origin allowlist (`http://localhost:5173`, `http://127.0.0.1:5173`) with `credentials: true`.
   - Request body size limits: 10kb JSON and urlencoded limits to prevent payload DoS.
   - Rate limiting: Strict limiter (10 attempts / 15 minutes) on sensitive auth endpoints.
-- **Implemented API Endpoints**:
-  - `GET /api/auth/csrf`: Issues CSRF token and initializes session cookie.
-  - `POST /api/auth/signup`: Registers organizer, hashes password with Argon2id, creates organizer (does not auto-login).
-  - `POST /api/auth/login`: Verifies credentials, regenerates session ID, stores organizer session, returns fresh CSRF token.
-  - `POST /api/auth/logout`: Destroys server-side session, clears `eventflow.sid` cookie.
-  - `GET /api/auth/me`: Authenticated profile endpoint protected by `requireAuth` (401 when unauthenticated).
 - **Automated Test Suite (`server/test/auth.test.js`)**:
   - 20 comprehensive test scenarios covering all positive, negative, security, and edge cases against an isolated test database (`eventflow_automated_test`).
   - **Result: 20 Passed, 0 Failed.**
+
+### Block 3: Frontend Authentication API Integration (Completed)
+- **Shared API Client (`src/api/auth.js`)**:
+  - Native `fetch`-based client sending `credentials: 'include'` for all requests.
+  - Auto-retrieves and caches session-bound CSRF tokens via `GET /api/auth/csrf`.
+  - Injects `x-csrf-token` header on mutating requests (`POST /signup`, `POST /login`, `POST /logout`).
+  - Auto-retries once with a fresh token if an expired CSRF error (`CSRF_FORBIDDEN`) occurs.
+  - Structured `ApiError` class capturing HTTP status codes, error messages, and Zod field-level errors.
+  - Zero sensitive tokens or credentials stored in `localStorage` or `sessionStorage`.
+- **Authentication Context (`src/context/AuthContext.jsx`)**:
+  - React Context exposing `organizer`, `isAuthenticated`, `isLoading`, `login()`, `signup()`, `logout()`, and `checkSession()`.
+  - Performs initial session verification on mount via `GET /api/auth/me`.
+  - Handles HTTP 401 gracefully without broken UI states.
+  - Stores only non-sensitive profile attributes (`name`, `email`, `role`, `id`).
+- **Signup Form Integration (`src/pages/SignupPage.jsx`)**:
+  - Connected to `POST /api/auth/signup`.
+  - Real-time field errors mapped from backend validation responses.
+  - Handles duplicate email conflict (HTTP 409) with helpful notice.
+  - Displays rate limit notices (HTTP 429) gracefully.
+  - Renders a clean success notification card offering navigation to `/login`.
+  - Development-state notice safely removed.
+- **Login Form Integration (`src/pages/LoginPage.jsx`)**:
+  - Connected to `POST /api/auth/login`.
+  - Manages browser HttpOnly session cookie automatically.
+  - Displays generic invalid credentials alerts (HTTP 401).
+  - Handles rate limiting alerts (HTTP 429) clearly.
+  - Disables duplicate submissions while requests are in flight.
+  - On success, verifies session with `GET /api/auth/me` and navigates to the intended destination or `/dashboard`.
+- **Protected Routing & Temporary Authenticated Destination**:
+  - `src/components/auth/ProtectedRoute.jsx`: Guards authenticated routes and renders `EventFlowLoader` during session verification.
+  - `src/pages/DashboardPage.jsx`: Temporary authenticated destination displaying:
+    - Welcome greeting with organizer's real name.
+    - Profile card: Full Name, Email, Role (`organizer`).
+    - Prominent label as temporary Block 3 destination.
+    - Working "Log Out" button calling `POST /api/auth/logout`.
+- **Navbar Session Awareness (`src/components/layout/Navbar.jsx`)**:
+  - Displays "Organizer Dashboard" when authenticated, or "Sign In" / "Start Journey" when unauthenticated.
+- **Frontend-Backend Integration Test Suite (`server/test/auth-integration.test.js`)**:
+  - 15 comprehensive automated scenarios validating the complete frontend-backend interaction lifecycle against an isolated test database (`eventflow_automated_test`).
+  - **Result: 15 Passed, 0 Failed.**
 
 ---
 
 ## 2. Pending Work (Next Development Block)
 
-### Block 3: Frontend API Integration & Organizer State Management
-- Connect React frontend (`LoginPage.jsx`, `SignupPage.jsx`) to backend auth endpoints (`/api/auth/*`).
-- Create an Auth Context / Hook (`useAuth`) to manage organizer session state in the React client.
-- Implement CSRF token fetching and inclusion in API requests (`x-csrf-token`).
-- Display live field validation errors, submission loading states, and error alerts.
-- Set up protected routing for the Organizer Dashboard (`/dashboard`).
+### Block 4: Organizer Event Lifecycle Management & Workspace Setup
+- Event creation and configuration wizard (Hackathon, Competition, Workshop, Fest).
+- Event schema & Mongoose models (`Event.js`, `Registration.js`).
+- Organizer command center / dashboard UI replacing the temporary Block 3 destination.
+- Registration link generation and public participant onboarding.
+- Digital judging rubrics and evaluator assignments.
 
 ---
 
 ## 3. Verification & Build Health
 
-- **Frontend Production Build**: `npm run build` succeeds in **844ms** with **0 errors**.
+- **Frontend Production Build**: `npm run build` succeeds in **805ms** with **0 errors**.
 - **Server DB & Health Test Suite**: `npm run test:server` passes (**5/5 tests**).
-- **Server Auth Test Suite**: `npm run test:auth` passes (**20/20 tests**).
-- **Frontend Security Boundary**: React source (`src/`) remained completely untouched during Block 2.
+- **Backend Auth Test Suite**: `npm run test:auth` passes (**20/20 tests**).
+- **Frontend-Backend Integration Test Suite**: `npm run test:integration` passes (**15/15 tests**).
+- **Total Test Verification**: **40/40 tests passing across all suites**.
+- **Test Database Isolation**: Real application database (`eventflow`) is 100% untouched; all test operations run strictly against `eventflow_automated_test`.

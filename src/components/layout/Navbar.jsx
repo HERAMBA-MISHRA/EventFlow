@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, ArrowRight } from 'lucide-react';
+import { Menu, X, ArrowRight, LayoutDashboard } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { useAuth } from '../../context/AuthContext';
 
 export function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const { isAuthenticated } = useAuth();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -91,23 +93,37 @@ export function Navbar() {
             ))}
           </nav>
 
-          {/* Right: Actions (Connected to /login and /signup) */}
+          {/* Right: Actions */}
           <div className="hidden md:flex items-center gap-3">
-            <Link
-              to="/login"
-              className="text-xs font-bold text-[#414755] hover:text-[#091B39] px-4 py-2 rounded-full hover:bg-black/5 transition-colors"
-            >
-              Sign In
-            </Link>
-            <Button
-              to="/signup"
-              variant="primary"
-              size="md"
-              icon={ArrowRight}
-              className="group shadow-md shadow-[#E64B24]/20"
-            >
-              Start Journey
-            </Button>
+            {isAuthenticated ? (
+              <Button
+                to="/dashboard"
+                variant="primary"
+                size="md"
+                icon={LayoutDashboard}
+                className="group shadow-md shadow-[#E64B24]/20"
+              >
+                Organizer Dashboard
+              </Button>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="text-xs font-bold text-[#414755] hover:text-[#091B39] px-4 py-2 rounded-full hover:bg-black/5 transition-colors"
+                >
+                  Sign In
+                </Link>
+                <Button
+                  to="/signup"
+                  variant="primary"
+                  size="md"
+                  icon={ArrowRight}
+                  className="group shadow-md shadow-[#E64B24]/20"
+                >
+                  Start Journey
+                </Button>
+              </>
+            )}
           </div>
 
           {/* Mobile Menu Button */}
@@ -142,23 +158,38 @@ export function Navbar() {
           </div>
 
           <div className="pt-4 border-t border-[#EBE6E2] flex flex-col gap-3">
-            <Link
-              to="/login"
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full py-3 text-center text-sm font-bold text-[#414755] rounded-full bg-white border border-[#EBE6E2] block hover:text-[#091B39] transition-colors"
-            >
-              Sign In
-            </Link>
-            <Button
-              to="/signup"
-              onClick={() => setMobileMenuOpen(false)}
-              variant="primary"
-              size="lg"
-              className="w-full"
-              icon={ArrowRight}
-            >
-              Start Journey
-            </Button>
+            {isAuthenticated ? (
+              <Button
+                to="/dashboard"
+                onClick={() => setMobileMenuOpen(false)}
+                variant="primary"
+                size="lg"
+                className="w-full"
+                icon={LayoutDashboard}
+              >
+                Organizer Dashboard
+              </Button>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full py-3 text-center text-sm font-bold text-[#414755] rounded-full bg-white border border-[#EBE6E2] block hover:text-[#091B39] transition-colors"
+                >
+                  Sign In
+                </Link>
+                <Button
+                  to="/signup"
+                  onClick={() => setMobileMenuOpen(false)}
+                  variant="primary"
+                  size="lg"
+                  className="w-full"
+                  icon={ArrowRight}
+                >
+                  Start Journey
+                </Button>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -47,3 +47,4 @@ export const createSessionMiddleware = (customOptions = {}) => {
 };
 
 export default createSessionMiddleware;
+

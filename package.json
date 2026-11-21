@@ -11,7 +11,8 @@
     "server:dev": "node --watch server/index.js",
     "test:server": "node server/test/db.test.js",
     "test:auth": "node server/test/auth.test.js",
-    "test": "node server/test/db.test.js; node server/test/auth.test.js"
+    "test:integration": "node server/test/auth-integration.test.js",
+    "test": "node server/test/db.test.js; node server/test/auth.test.js; node server/test/auth-integration.test.js"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.4",

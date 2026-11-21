@@ -69,3 +69,4 @@ organizerSchema.methods.toSafeObject = function () {
 const Organizer = mongoose.model('Organizer', organizerSchema);
 
 export default Organizer;
+
