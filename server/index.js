@@ -7,6 +7,8 @@ import { helmetMiddleware, corsMiddleware, errorHandler } from './middleware/sec
 import { handleCsrfError } from './middleware/csrf.js';
 import healthRouter from './routes/health.js';
 import authRouter from './routes/auth.js';
+import adminRouter from './routes/admin.js';
+import eventsRouter from './routes/events.js';
 
 // Load environment variables from .env
 dotenv.config();
@@ -39,6 +41,8 @@ app.use(createSessionMiddleware());
 // 7. API Routes
 app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
+app.use('/api/admin', adminRouter);
+app.use('/api/events', eventsRouter);
 
 // Root informational endpoint
 app.get('/', (req, res) => {

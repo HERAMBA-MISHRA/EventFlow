@@ -4,11 +4,13 @@ import { authApi } from '../api/auth';
 const AuthContext = createContext(null);
 
 /**
- * Authentication Provider managing organizer session state,
- * loading transitions, and authentication methods.
+ * Authentication Provider managing user session state across three roles:
+ * - admin (Developer / Admin)
+ * - organizer (Event Organizer)
+ * - participant (Event Participant)
  */
 export function AuthProvider({ children }) {
-  const [organizer, setOrganizer] = useState(null);
+  const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
 
@@ -20,14 +22,15 @@ export function AuthProvider({ children }) {
     try {
       setIsLoading(true);
       const data = await authApi.getMe();
-      if (data?.success && data?.organizer) {
-        setOrganizer(data.organizer);
+      const currentUser = data?.user || data?.organizer;
+      if (data?.success && currentUser) {
+        setUser(currentUser);
       } else {
-        setOrganizer(null);
+        setUser(null);
       }
-    } catch (err) {
+    } catch {
       // 401 is expected when the visitor has no active session
-      setOrganizer(null);
+      setUser(null);
     } finally {
       setIsLoading(false);
     }
@@ -38,30 +41,32 @@ export function AuthProvider({ children }) {
   }, [checkSession]);
 
   /**
-   * Logs in with email and password, verifies session, and updates state.
+   * Logs in with email, password, and portal role, verifies session, and updates state.
    */
-  const login = async ({ email, password }) => {
+  const login = async ({ email, password, role }) => {
     setAuthError(null);
-    const loginResponse = await authApi.login({ email, password });
+    const loginResponse = await authApi.login({ email, password, role });
+    const resolvedUser = loginResponse.user || loginResponse.organizer;
 
     // Call /api/auth/me to independently verify the established session
     try {
       const meResponse = await authApi.getMe();
-      setOrganizer(meResponse.organizer);
-      return meResponse.organizer;
+      const verifiedUser = meResponse.user || meResponse.organizer;
+      setUser(verifiedUser);
+      return verifiedUser;
     } catch {
-      setOrganizer(loginResponse.organizer);
-      return loginResponse.organizer;
+      setUser(resolvedUser);
+      return resolvedUser;
     }
   };
 
   /**
-   * Registers a new organizer account.
+   * Registers a new account (organizer or participant).
    * Does not auto-authenticate; returns response so caller can navigate to login.
    */
-  const signup = async ({ name, email, password, confirmPassword }) => {
+  const signup = async ({ name, email, password, confirmPassword, role }) => {
     setAuthError(null);
-    return authApi.signup({ name, email, password, confirmPassword });
+    return authApi.signup({ name, email, password, confirmPassword, role });
   };
 
   /**
@@ -71,13 +76,15 @@ export function AuthProvider({ children }) {
     try {
       await authApi.logout();
     } finally {
-      setOrganizer(null);
+      setUser(null);
     }
   };
 
   const value = {
-    organizer,
-    isAuthenticated: Boolean(organizer),
+    user,
+    organizer: user, // Backward compatibility alias
+    role: user?.role || null,
+    isAuthenticated: Boolean(user),
     isLoading,
     authError,
     setAuthError,
@@ -102,4 +109,3 @@ export function useAuth() {
 }
 
 export default AuthContext;
-

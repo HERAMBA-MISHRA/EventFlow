@@ -1,6 +1,7 @@
 /**
  * EventFlow Authentication API Client
  * Secure client using native Fetch with HttpOnly session cookies & Double-Submit CSRF.
+ * Supports Three-Role Authentication: admin, organizer, participant.
  */
 
 const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || 'http://localhost:5000';
@@ -13,12 +14,13 @@ let inMemoryCsrfToken = null;
  * code, and any field-level validation errors.
  */
 export class ApiError extends Error {
-  constructor(status, message, code = null, errors = null) {
+  constructor(status, message, code = null, errors = null, actualRole = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.errors = errors; // Array of { field, message }
+    this.actualRole = actualRole;
   }
 }
 
@@ -63,7 +65,7 @@ export const getCsrfToken = async (forceRefresh = false) => {
  * Internal wrapper around native fetch with automatic CSRF management,
  * HttpOnly credentials, and single-retry on CSRF expiration.
  */
-const request = async (endpoint, options = {}, isRetry = false) => {
+export const request = async (endpoint, options = {}, isRetry = false) => {
   const url = `${API_BASE}${endpoint}`;
   const method = (options.method || 'GET').toUpperCase();
   const isMutating = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
@@ -113,7 +115,8 @@ const request = async (endpoint, options = {}, isRetry = false) => {
         res.status,
         data?.message || `Request failed with status ${res.status}`,
         data?.code || null,
-        data?.errors || null
+        data?.errors || null,
+        data?.actualRole || null
       );
     }
 
@@ -138,10 +141,14 @@ export const authApi = {
   getCsrfToken,
 
   /**
-   * Registers a new organizer account.
+   * Registers a new user account (organizer or participant).
    * Does not log the user in automatically.
    */
-  signup: async ({ name, email, password, confirmPassword }) => {
+  signup: async ({ name, email, password, confirmPassword, role }) => {
+    if (!role || !['organizer', 'participant'].includes(role)) {
+      throw new ApiError(400, 'A valid registration role (organizer or participant) must be explicitly provided.', 'INVALID_ROLE');
+    }
+
     return request('/api/auth/signup', {
       method: 'POST',
       body: {
@@ -149,20 +156,22 @@ export const authApi = {
         email,
         password,
         confirmPassword,
+        role,
       },
     });
   },
 
   /**
-   * Authenticates an organizer with email and password.
+   * Authenticates a user with email, password, and optional role portal.
    * Browser stores HttpOnly session cookie automatically.
    */
-  login: async ({ email, password }) => {
+  login: async ({ email, password, role }) => {
     return request('/api/auth/login', {
       method: 'POST',
       body: {
         email,
         password,
+        ...(role ? { role } : {}),
       },
     });
   },
@@ -184,7 +193,7 @@ export const authApi = {
   },
 
   /**
-   * Retrieves authenticated organizer's profile from the session.
+   * Retrieves authenticated user's profile from the session.
    * Returns 401 when unauthenticated.
    */
   getMe: async () => {
@@ -195,4 +204,3 @@ export const authApi = {
 };
 
 export default authApi;
-

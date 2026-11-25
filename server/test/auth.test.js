@@ -12,6 +12,7 @@ import healthRouter from '../routes/health.js';
 import authRouter from '../routes/auth.js';
 
 dotenv.config();
+process.env.TEST_SKIP_RATE_LIMIT = 'true';
 
 // Simple Cookie Jar for fetch requests in automated testing
 class CookieJar {

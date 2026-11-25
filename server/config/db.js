@@ -85,4 +85,3 @@ export const disconnectDB = async () => {
 };
 
 export default connectDB;
-

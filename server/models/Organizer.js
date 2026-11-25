@@ -1,9 +1,9 @@
 import mongoose from 'mongoose';
 
 /**
- * Organizer Schema for EventFlow.
- * Enforces email normalization, strict role control, and safe serialization
- * preventing sensitive passwordHash leaks.
+ * User / Organizer Schema for EventFlow.
+ * Enforces email normalization, strict role immutability (admin, organizer, participant),
+ * and safe serialization preventing sensitive passwordHash leaks.
  */
 const organizerSchema = new mongoose.Schema(
   {
@@ -28,9 +28,15 @@ const organizerSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['organizer'],
+      enum: ['admin', 'organizer', 'participant'],
       default: 'organizer',
       immutable: true, // Prevents client or accidental role escalation
+    },
+    eventCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5,
     },
   },
   {
@@ -53,7 +59,7 @@ const organizerSchema = new mongoose.Schema(
 );
 
 /**
- * Helper to produce a clean public representation of an organizer.
+ * Helper to produce a clean public representation of a user.
  */
 organizerSchema.methods.toSafeObject = function () {
   return {
@@ -61,12 +67,13 @@ organizerSchema.methods.toSafeObject = function () {
     name: this.name,
     email: this.email,
     role: this.role,
+    eventCount: this.eventCount ?? 0,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };
 };
 
 const Organizer = mongoose.model('Organizer', organizerSchema);
+export const User = Organizer;
 
 export default Organizer;
-

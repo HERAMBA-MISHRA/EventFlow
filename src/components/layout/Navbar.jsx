@@ -8,7 +8,13 @@ export function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+
+  const dashboardLabel = user?.role === 'admin'
+    ? 'Admin Console'
+    : user?.role === 'participant'
+    ? 'Participant Portal'
+    : 'Organizer Dashboard';
 
   useEffect(() => {
     const handleScroll = () => {
@@ -103,7 +109,7 @@ export function Navbar() {
                 icon={LayoutDashboard}
                 className="group shadow-md shadow-[#E64B24]/20"
               >
-                Organizer Dashboard
+                {dashboardLabel}
               </Button>
             ) : (
               <>
@@ -167,7 +173,7 @@ export function Navbar() {
                 className="w-full"
                 icon={LayoutDashboard}
               >
-                Organizer Dashboard
+                {dashboardLabel}
               </Button>
             ) : (
               <>

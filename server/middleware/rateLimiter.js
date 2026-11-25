@@ -14,7 +14,7 @@ export const authLimiter = rateLimit({
     message: 'Too many authentication attempts from this IP address. Please try again after 15 minutes.',
     code: 'RATE_LIMIT_EXCEEDED',
   },
-  skip: (req) => process.env.NODE_ENV === 'test' && req.headers['x-skip-rate-limit'] === 'true',
+  skip: () => false,
 });
 
 /**

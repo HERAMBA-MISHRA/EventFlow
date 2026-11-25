@@ -1,11 +1,12 @@
 import Organizer from '../models/Organizer.js';
 
 /**
- * Middleware that guards routes requiring an authenticated organizer session.
+ * Middleware that guards routes requiring an authenticated session.
  * Rejects unauthenticated requests with HTTP 401.
  */
 export const requireAuth = async (req, res, next) => {
-  if (!req.session || !req.session.organizerId) {
+  const activeId = req.session?.userId || req.session?.organizerId;
+  if (!req.session || !activeId) {
     return res.status(401).json({
       success: false,
       message: 'Authentication required. Please log in to continue.',
@@ -14,10 +15,10 @@ export const requireAuth = async (req, res, next) => {
   }
 
   try {
-    const organizer = await Organizer.findById(req.session.organizerId);
+    const user = await Organizer.findById(activeId);
 
-    if (!organizer) {
-      // Session exists for an organizer that has been deleted or purged
+    if (!user) {
+      // Session exists for an account that has been deleted or purged
       req.session.destroy(() => {});
       return res.status(401).json({
         success: false,
@@ -26,13 +27,30 @@ export const requireAuth = async (req, res, next) => {
       });
     }
 
-    // Attach safe organizer to request
-    req.organizer = organizer;
+    // Attach user to request (both req.user and legacy req.organizer)
+    req.user = user;
+    req.organizer = user;
     next();
   } catch (error) {
     next(error);
   }
 };
 
-export default requireAuth;
+/**
+ * Middleware factory that enforces strict role-based authorization.
+ * Usage: requireRole('admin') or requireRole('admin', 'organizer')
+ */
+export const requireRole = (...allowedRoles) => {
+  return (req, res, next) => {
+    if (!req.user || !allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: insufficient permissions for this resource.',
+        code: 'FORBIDDEN',
+      });
+    }
+    next();
+  };
+};
 
+export default requireAuth;

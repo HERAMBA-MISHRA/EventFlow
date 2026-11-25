@@ -28,7 +28,8 @@ router.get('/csrf', (req, res) => {
 
 /**
  * POST /api/auth/signup
- * Registers a new organizer account.
+ * Registers a new account (organizer or participant).
+ * Rejects public registration for 'admin'.
  * - Rate-limited
  * - CSRF-protected
  * - Validated using Zod
@@ -43,11 +44,23 @@ router.post(
   validateBody(signupSchema),
   async (req, res, next) => {
     try {
-      const { name, email, password } = req.validatedBody;
+      const { name, email, password, role: requestedRole } = req.validatedBody;
 
-      // Check for duplicate account safely
-      const existingOrganizer = await Organizer.findOne({ email });
-      if (existingOrganizer) {
+      // Reject self-provisioning of developer/admin role
+      if (requestedRole === 'admin') {
+        return res.status(403).json({
+          success: false,
+          message: 'Administrator accounts cannot be self-registered. Please contact authorized operations.',
+          code: 'ADMIN_REGISTRATION_FORBIDDEN',
+        });
+      }
+
+      // Allow only organizer or participant via public signup
+      const assignedRole = requestedRole === 'participant' ? 'participant' : 'organizer';
+
+      // Check for duplicate account safely across all roles
+      const existingUser = await Organizer.findOne({ email });
+      if (existingUser) {
         return res.status(409).json({
           success: false,
           message: 'An account with this email address already exists.',
@@ -58,18 +71,22 @@ router.post(
       // Hash password using Argon2id
       const passwordHash = await hashPassword(password);
 
-      // Create organizer with explicitly allowlisted fields and fixed role
-      const organizer = await Organizer.create({
+      // Create account with explicitly allowlisted fields and server-assigned role
+      const user = await Organizer.create({
         name,
         email,
         passwordHash,
-        role: 'organizer', // Fixed server-controlled role
+        role: assignedRole,
       });
+
+      const roleDisplay = assignedRole.charAt(0).toUpperCase() + assignedRole.slice(1);
+      const safeData = user.toSafeObject();
 
       return res.status(201).json({
         success: true,
-        message: 'Organizer account created successfully. Please log in to continue.',
-        organizer: organizer.toSafeObject(),
+        message: `${roleDisplay} account created successfully. Please log in to continue.`,
+        user: safeData,
+        organizer: safeData, // backward compatibility
       });
     } catch (error) {
       if (error.code === 11000) {
@@ -86,9 +103,10 @@ router.post(
 
 /**
  * POST /api/auth/login
- * Authenticates an organizer with email and password.
+ * Authenticates an account (admin, organizer, participant) with email, password, and optional role portal.
  * - Rate-limited
  * - CSRF-protected
+ * - Role-enforced when role is specified
  * - Verified with Argon2id
  * - Regenerates session to prevent session fixation
  * - Issues a fresh session-bound CSRF token
@@ -100,11 +118,11 @@ router.post(
   validateBody(loginSchema),
   async (req, res, next) => {
     try {
-      const { email, password } = req.validatedBody;
+      const { email, password, role: requestedRole } = req.validatedBody;
 
-      const organizer = await Organizer.findOne({ email });
+      const user = await Organizer.findOne({ email });
 
-      if (!organizer) {
+      if (!user) {
         // Equalize response timing to resist account enumeration
         await verifyPassword(DUMMY_HASH, password);
         return res.status(401).json({
@@ -114,7 +132,17 @@ router.post(
         });
       }
 
-      const isValidPassword = await verifyPassword(organizer.passwordHash, password);
+      // Strict role enforcement: If the client specified a portal role, verify match
+      if (requestedRole && user.role !== requestedRole) {
+        return res.status(401).json({
+          success: false,
+          message: `This account is registered as an ${user.role} and cannot sign in through the ${requestedRole} portal.`,
+          code: 'ROLE_MISMATCH',
+          actualRole: user.role,
+        });
+      }
+
+      const isValidPassword = await verifyPassword(user.passwordHash, password);
 
       if (!isValidPassword) {
         return res.status(401).json({
@@ -130,9 +158,12 @@ router.post(
           return next(err);
         }
 
-        // Store only necessary identifiers in the server session record
-        req.session.organizerId = organizer._id.toString();
-        req.session.organizerRole = organizer.role;
+        // Store identifiers in the server session record
+        req.session.userId = user._id.toString();
+        req.session.userRole = user.role;
+        // Keep legacy properties for existing organizer session compatibility
+        req.session.organizerId = user._id.toString();
+        req.session.organizerRole = user.role;
 
         req.session.save((saveErr) => {
           if (saveErr) {
@@ -141,11 +172,13 @@ router.post(
 
           // Generate a fresh session-bound CSRF token for the new session
           const csrfToken = generateCsrfToken(req, res);
+          const safeData = user.toSafeObject();
 
           return res.status(200).json({
             success: true,
             message: 'Logged in successfully.',
-            organizer: organizer.toSafeObject(),
+            user: safeData,
+            organizer: safeData,
             csrfToken,
           });
         });
@@ -190,14 +223,16 @@ router.post('/logout', doubleCsrfProtection, (req, res, next) => {
 
 /**
  * GET /api/auth/me
- * Retrieves current authenticated organizer account profile.
+ * Retrieves current authenticated account profile.
  * - Protected: 401 when unauthenticated
  * - Never leaks password hash or internal version fields
  */
 router.get('/me', requireAuth, (req, res) => {
+  const safeData = (req.user || req.organizer).toSafeObject();
   return res.status(200).json({
     success: true,
-    organizer: req.organizer.toSafeObject(),
+    user: safeData,
+    organizer: safeData,
   });
 });
 

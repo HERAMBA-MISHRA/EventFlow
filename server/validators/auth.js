@@ -13,7 +13,7 @@ const safeString = (schema) =>
   }, schema);
 
 /**
- * Zod validation schema for Organizer Signup.
+ * Zod validation schema for Organizer and Participant Signup.
  * Supports both `name` and `fullName` to match frontend form fields cleanly.
  */
 export const signupSchema = z
@@ -45,7 +45,7 @@ export const signupSchema = z
       .min(12, { message: 'Password must be at least 12 characters long' })
       .max(128, { message: 'Password cannot exceed 128 characters' }),
     confirmPassword: z.string().optional(),
-    // Prevent client role injection attempts
+    // Prevent client arbitrary role injection attempts while allowing valid requested roles
     role: z.any().optional(),
   })
   .refine(
@@ -71,10 +71,11 @@ export const signupSchema = z
     name: (data.name || data.fullName).trim(),
     email: data.email.trim().toLowerCase(),
     password: data.password, // Preserve exact password without trimming
+    role: data.role === 'participant' ? 'participant' : (data.role === 'admin' ? 'admin' : 'organizer'),
   }));
 
 /**
- * Zod validation schema for Organizer Login.
+ * Zod validation schema for Organizer, Participant, and Admin Login.
  */
 export const loginSchema = z
   .object({
@@ -89,10 +90,12 @@ export const loginSchema = z
       .string({ required_error: 'Password is required' })
       .min(1, { message: 'Password cannot be empty' })
       .max(128, { message: 'Password cannot exceed 128 characters' }),
+    role: z.any().optional(),
   })
   .transform((data) => ({
     email: data.email.trim().toLowerCase(),
     password: data.password,
+    role: typeof data.role === 'string' ? data.role : undefined,
   }));
 
 /**
@@ -131,11 +134,11 @@ export const validateBody = (schema) => (req, res, next) => {
     return res.status(400).json({
       success: false,
       message: formattedErrors[0]?.message || 'Validation failed',
+      code: 'VALIDATION_ERROR',
       errors: formattedErrors,
     });
   }
 
-  // Replace req.body with the sanitized, validated, allowlisted data
   req.validatedBody = result.data;
   next();
 };

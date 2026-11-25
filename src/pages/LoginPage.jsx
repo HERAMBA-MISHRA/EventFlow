@@ -1,28 +1,60 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ArrowRight, AlertCircle, Lock, ShieldAlert } from 'lucide-react';
+import { ArrowRight, AlertCircle, ShieldAlert, Lock, LogOut } from 'lucide-react';
 import { AuthLayout } from '../components/auth/AuthLayout';
 import { PasswordInput } from '../components/auth/PasswordInput';
 import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../api/auth';
+import { getRoleDashboardPath } from '../components/auth/ProtectedRoute';
 
 export function LoginPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { user, isAuthenticated, login, logout } = useAuth();
+
+  // Initialize selected role from navigation state or default to 'organizer'
+  const initialRole = location.state?.role || 'organizer';
+  const [selectedRole, setSelectedRole] = useState(initialRole);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const [forgotPasswordNotice, setForgotPasswordNotice] = useState(false);
 
-  const { login } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
+  useEffect(() => {
+    if (location.state?.role) {
+      setSelectedRole(location.state.role);
+    }
+  }, [location.state]);
 
-  // Email format validation helper
   const isValidEmail = (val) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+  };
+
+  const handleRoleTabClick = (role) => {
+    setSelectedRole(role);
+    setApiError(null);
+    setErrors({});
+  };
+
+  const handleSignOutToSwitch = async () => {
+    try {
+      setIsSigningOut(true);
+      await logout();
+      setEmail('');
+      setPassword('');
+      setErrors({});
+      setApiError(null);
+    } catch (err) {
+      console.error('Sign-out error:', err);
+    } finally {
+      setIsSigningOut(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -34,11 +66,16 @@ export function LoginPage() {
     const trimmedEmail = email.trim();
     const newErrors = {};
 
+    // Validate role
+    if (!selectedRole || !['admin', 'organizer', 'participant'].includes(selectedRole)) {
+      newErrors.role = 'Please select a valid sign-in portal.';
+    }
+
     // Validate email
     if (!trimmedEmail) {
       newErrors.email = 'Email address is required.';
     } else if (!isValidEmail(trimmedEmail)) {
-      newErrors.email = 'Please enter a valid email address (e.g., name@university.edu).';
+      newErrors.email = 'Please enter a valid email address.';
     }
 
     // Validate password
@@ -55,18 +92,40 @@ export function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      await login({ email: trimmedEmail, password });
+      const authenticatedUser = await login({
+        email: trimmedEmail,
+        password,
+        role: selectedRole,
+      });
 
-      // Navigate to intended destination or temporary dashboard
-      const from = location.state?.from?.pathname || '/dashboard';
-      navigate(from, { replace: true });
+      // Strictly determine dashboard using server-verified user role
+      const serverVerifiedRole = authenticatedUser?.role;
+      const targetDashboard = getRoleDashboardPath(serverVerifiedRole);
+
+      if (!targetDashboard) {
+        throw new Error(`Invalid role [${serverVerifiedRole}] returned by server. Access cannot be granted.`);
+      }
+
+      // Check if from location is role-appropriate
+      const requestedFrom = location.state?.from?.pathname;
+      const isFromValid = requestedFrom && requestedFrom.startsWith(`/${serverVerifiedRole}`);
+
+      navigate(isFromValid ? requestedFrom : targetDashboard, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 429) {
+        if (err.code === 'ROLE_MISMATCH') {
+          const actual = err.actualRole || 'different role';
+          setApiError({
+            type: 'roleMismatch',
+            title: 'Role Portal Mismatch',
+            message: `This account is registered as an ${actual}. Please switch to the ${actual.charAt(0).toUpperCase() + actual.slice(1)} tab above to sign in.`,
+            suggestedRole: actual,
+          });
+        } else if (err.status === 429) {
           setApiError({
             type: 'rateLimit',
             title: 'Too Many Attempts',
-            message: 'Too many login attempts have been made from your device. Please wait 15 minutes before trying again.',
+            message: 'Too many login attempts have been made. Please wait 15 minutes before trying again.',
           });
         } else if (err.status === 401) {
           setApiError({
@@ -84,8 +143,8 @@ export function LoginPage() {
       } else {
         setApiError({
           type: 'general',
-          title: 'Connection Issue',
-          message: 'Unable to reach the authentication server. Please verify your connection.',
+          title: 'Authentication Error',
+          message: err.message || 'Unable to complete sign-in. Please try again.',
         });
       }
     } finally {
@@ -93,39 +152,180 @@ export function LoginPage() {
     }
   };
 
+  const roleLabels = {
+    organizer: 'Event Organizer',
+    participant: 'Event Participant',
+    admin: 'Developer / Admin',
+  };
+
+  // Active Session Guard on Login Page
+  if (isAuthenticated && user) {
+    const currentDashboard = getRoleDashboardPath(user.role);
+
+    return (
+      <AuthLayout
+        brandingTitle="Active session detected."
+        brandingSubtitle="You are already authenticated. You can return to your dashboard or sign out to authenticate with different credentials."
+        title="Existing Session Active"
+        subtitle={`Signed in as ${user.name} (${user.role})`}
+        isSignup={false}
+      >
+        <div className="p-6 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs text-left space-y-5 animate-in fade-in-50 duration-200">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#091B39] text-white flex items-center justify-center font-bold text-sm shrink-0">
+              {user.name?.charAt(0).toUpperCase() || 'U'}
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-[#091B39] truncate">{user.name}</h3>
+              <p className="text-xs text-[#414755] font-mono truncate">{user.email}</p>
+            </div>
+            <Badge variant="primary" size="sm" className="ml-auto capitalize shrink-0">
+              {user.role}
+            </Badge>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-blue-50/80 border border-blue-200/80 text-xs text-[#414755] leading-relaxed">
+            Your browser currently holds an authenticated session for this workspace. To switch to a different account or role portal, sign out below.
+          </div>
+
+          <div className="space-y-2.5 pt-2">
+            {currentDashboard && (
+              <Link to={currentDashboard} className="block w-full">
+                <Button variant="primary" size="lg" className="w-full">
+                  Return to My Dashboard
+                </Button>
+              </Link>
+            )}
+
+            <Button
+              variant="outline"
+              size="lg"
+              icon={LogOut}
+              disabled={isSigningOut}
+              onClick={handleSignOutToSwitch}
+              className="w-full border-[#EBE6E2] text-[#091B39] hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
+            >
+              {isSigningOut ? 'Signing out...' : 'Sign Out & Use Different Account'}
+            </Button>
+          </div>
+        </div>
+      </AuthLayout>
+    );
+  }
+
   return (
     <AuthLayout
       brandingTitle="Welcome back to the flow."
       brandingSubtitle="Pick up right where you left off — orchestrate participants, judge rubrics, and automated certificates from one unified command workspace."
       title="Sign in to EventFlow"
-      subtitle="Enter your email and password to access your event dashboard."
+      subtitle="Select your portal and enter your credentials."
       isSignup={false}
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      {/* Role Selection Tabs */}
+      <div className="mb-6 space-y-2 text-left">
+        <label className="block text-xs font-bold text-[#091B39] uppercase tracking-wider">
+          Sign In Portal
+        </label>
+
+        <div className="grid grid-cols-3 gap-2 p-1.5 bg-[#FCFAF8] rounded-2xl border border-[#EBE6E2]">
+          <button
+            type="button"
+            onClick={() => handleRoleTabClick('organizer')}
+            className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center gap-1 cursor-pointer ${
+              selectedRole === 'organizer'
+                ? 'bg-white text-[#E64B24] shadow-xs border border-[#EBE6E2]'
+                : 'text-[#414755] hover:text-[#091B39]'
+            }`}
+          >
+            <span>Organizer</span>
+            <span className="text-[10px] font-normal text-[#414755] hidden sm:block">
+              Host Portal
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleRoleTabClick('participant')}
+            className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center gap-1 cursor-pointer ${
+              selectedRole === 'participant'
+                ? 'bg-white text-[#091B39] shadow-xs border border-[#EBE6E2]'
+                : 'text-[#414755] hover:text-[#091B39]'
+            }`}
+          >
+            <span>Participant</span>
+            <span className="text-[10px] font-normal text-[#414755] hidden sm:block">
+              Student Portal
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleRoleTabClick('admin')}
+            className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center gap-1 cursor-pointer ${
+              selectedRole === 'admin'
+                ? 'bg-white text-rose-700 shadow-xs border border-[#EBE6E2]'
+                : 'text-[#414755] hover:text-[#091B39]'
+            }`}
+          >
+            <span>Admin</span>
+            <span className="text-[10px] font-normal text-[#414755] hidden sm:block">
+              Developer
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         
+        {/* Active Portal Badge Display */}
+        <div className="flex items-center justify-between text-xs px-1">
+          <span className="text-[#414755]">Signing into:</span>
+          <span className="font-bold text-[#091B39]">
+            {roleLabels[selectedRole] || 'Portal'}
+          </span>
+        </div>
+
         {/* API Error Notification */}
         {apiError && (
           <div
             role="alert"
-            className={`p-4 rounded-2xl text-xs space-y-1.5 animate-in fade-in-50 duration-200 text-left ${
+            className={`p-4 rounded-2xl text-xs space-y-2 animate-in fade-in-50 duration-200 text-left ${
               apiError.type === 'rateLimit'
                 ? 'bg-amber-50 border border-amber-200 text-amber-950'
+                : apiError.type === 'roleMismatch'
+                ? 'bg-purple-50 border border-purple-200 text-purple-950'
                 : 'bg-rose-50 border border-rose-200 text-rose-950'
             }`}
           >
             <div className="flex items-center gap-2 font-bold">
               {apiError.type === 'rateLimit' ? (
-                <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+                <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
+              ) : apiError.type === 'roleMismatch' ? (
+                <Lock className="w-4 h-4 text-purple-700 shrink-0" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" aria-hidden="true" />
+                <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" />
               )}
-              <span className={apiError.type === 'rateLimit' ? 'text-amber-900' : 'text-rose-900'}>
+              <span className={
+                apiError.type === 'rateLimit' ? 'text-amber-900' :
+                apiError.type === 'roleMismatch' ? 'text-purple-900' : 'text-rose-900'
+              }>
                 {apiError.title}
               </span>
             </div>
+            
             <p className="text-[#414755] leading-relaxed">
               {apiError.message}
             </p>
+
+            {apiError.suggestedRole && (
+              <button
+                type="button"
+                onClick={() => handleRoleTabClick(apiError.suggestedRole)}
+                className="mt-1 text-xs font-bold text-purple-800 underline hover:text-purple-950 cursor-pointer"
+              >
+                Switch to {apiError.suggestedRole.charAt(0).toUpperCase() + apiError.suggestedRole.slice(1)} Portal Now →
+              </button>
+            )}
           </div>
         )}
 
@@ -145,28 +345,21 @@ export function LoginPage() {
             disabled={isSubmitting}
             onChange={(e) => {
               setEmail(e.target.value);
-              if (errors.email) {
-                setErrors((prev) => ({ ...prev, email: undefined }));
-              }
+              if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
               if (apiError) setApiError(null);
             }}
-            placeholder="convener@university.edu"
+            placeholder="name@university.edu"
             autoComplete="email"
             aria-invalid={Boolean(errors.email)}
-            aria-describedby={errors.email ? 'login-email-error' : undefined}
-            className={`w-full h-12 px-4 text-sm text-[#091B39] bg-white rounded-xl border transition-all duration-200 placeholder:text-[#414755]/40 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed ${
+            className={`w-full h-12 px-4 text-sm text-[#091B39] bg-white rounded-xl border transition-all duration-200 placeholder:text-[#414755]/40 focus:outline-none ${
               errors.email
-                ? 'border-[#A30D3B] focus:border-[#A30D3B] focus:ring-2 focus:ring-[#A30D3B]/20'
+                ? 'border-[#A30D3B] focus:ring-2 focus:ring-[#A30D3B]/20'
                 : 'border-[#EBE6E2] hover:border-[#DDD7D1] focus:border-[#E64B24] focus:ring-2 focus:ring-[#E64B24]/20'
             }`}
           />
           {errors.email && (
-            <p
-              id="login-email-error"
-              role="alert"
-              className="text-xs text-[#A30D3B] font-medium flex items-center gap-1.5 pt-0.5"
-            >
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <p className="text-xs text-[#A30D3B] font-medium flex items-center gap-1.5 pt-0.5">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               <span>{errors.email}</span>
             </p>
           )}
@@ -184,7 +377,7 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => setForgotPasswordNotice((prev) => !prev)}
-              className="text-xs font-semibold text-[#E64B24] hover:text-[#cf3e1a] hover:underline focus:outline-none focus:ring-1 focus:ring-[#E64B24] rounded cursor-pointer"
+              className="text-xs font-semibold text-[#E64B24] hover:underline focus:outline-none cursor-pointer"
             >
               Forgot password?
             </button>
@@ -197,79 +390,54 @@ export function LoginPage() {
             disabled={isSubmitting}
             onChange={(e) => {
               setPassword(e.target.value);
-              if (errors.password) {
-                setErrors((prev) => ({ ...prev, password: undefined }));
-              }
+              if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
               if (apiError) setApiError(null);
             }}
-            error={errors.password}
+            placeholder="Enter your account password"
             autoComplete="current-password"
-            placeholder="Enter your password"
+            aria-invalid={Boolean(errors.password)}
+            hasError={Boolean(errors.password)}
           />
-
           {errors.password && (
-            <p
-              id="login-password-error"
-              role="alert"
-              className="text-xs text-[#A30D3B] font-medium flex items-center gap-1.5 pt-0.5"
-            >
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <p className="text-xs text-[#A30D3B] font-medium flex items-center gap-1.5 pt-0.5">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               <span>{errors.password}</span>
             </p>
           )}
-
-          {/* Forgot Password Nonfunctional Placeholder Notice */}
-          {forgotPasswordNotice && (
-            <div
-              role="status"
-              className="p-3 bg-[#FCFAF8] rounded-xl border border-[#EBE6E2] text-xs text-[#414755] space-y-1 animate-in fade-in-50 duration-150"
-            >
-              <div className="font-bold text-[#091B39] flex items-center gap-1.5">
-                <Lock className="w-3 h-3 text-[#E64B24]" aria-hidden="true" />
-                <span>Password Recovery Notice</span>
-              </div>
-              <p className="text-[11px] leading-relaxed">
-                Password recovery functionality is scheduled for a future development phase. Please contact your system administrator if you require account recovery assistance.
-              </p>
-            </div>
-          )}
         </div>
 
-        {/* Remember Me Checkbox (Visual control only, not persisted) */}
-        <div className="flex items-center text-left">
-          <label className="flex items-center gap-2.5 text-xs text-[#414755] cursor-pointer select-none">
+        {/* Forgot Password Inline Notice */}
+        {forgotPasswordNotice && (
+          <div className="p-3 bg-[#FCFAF8] rounded-xl border border-[#EBE6E2] text-xs text-[#414755] text-left animate-in fade-in-50 duration-200">
+            For academic and institutional security, password resets are coordinated with your university portal convener or platform administrator.
+          </div>
+        )}
+
+        {/* Remember Me */}
+        <div className="flex items-center justify-between text-left">
+          <label className="flex items-center gap-2 cursor-pointer select-none">
             <input
               type="checkbox"
-              name="rememberMe"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="w-4 h-4 rounded text-[#E64B24] border-[#EBE6E2] focus:ring-2 focus:ring-[#E64B24]/20 cursor-pointer accent-[#E64B24]"
+              className="w-4 h-4 rounded text-[#E64B24] border-[#EBE6E2] focus:ring-[#E64B24] cursor-pointer"
             />
-            <span className="font-medium text-[#091B39]">Remember this browser</span>
+            <span className="text-xs text-[#414755]">Remember session on this device</span>
           </label>
         </div>
 
         {/* Submit Button */}
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          disabled={isSubmitting}
-          className="w-full shadow-lg shadow-[#E64B24]/20 mt-2"
-          icon={ArrowRight}
-        >
-          {isSubmitting ? 'Signing in...' : 'Sign In'}
-        </Button>
-
-        {/* Link to Signup */}
-        <div className="pt-2 text-center text-xs text-[#414755]">
-          Don't have an account?{' '}
-          <Link
-            to="/signup"
-            className="font-bold text-[#E64B24] hover:text-[#cf3e1a] hover:underline transition-colors"
+        <div className="pt-2">
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            disabled={isSubmitting}
+            className="w-full shadow-lg shadow-[#E64B24]/20"
+            icon={ArrowRight}
           >
-            Create an account
-          </Link>
+            {isSubmitting ? 'Verifying Session...' : `Sign in as ${roleLabels[selectedRole]}`}
+          </Button>
         </div>
 
       </form>
