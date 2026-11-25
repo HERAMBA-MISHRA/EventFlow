@@ -152,6 +152,14 @@ router.post(
         });
       }
 
+      if (user.status === 'suspended') {
+        return res.status(403).json({
+          success: false,
+          message: 'Your account has been suspended. Please contact platform administration.',
+          code: 'ACCOUNT_SUSPENDED',
+        });
+      }
+
       // Successful credentials: regenerate session ID to thwart session fixation attacks
       req.session.regenerate((err) => {
         if (err) {
@@ -161,6 +169,7 @@ router.post(
         // Store identifiers in the server session record
         req.session.userId = user._id.toString();
         req.session.userRole = user.role;
+        req.session.sessionVersion = user.sessionVersion ?? 0;
         // Keep legacy properties for existing organizer session compatibility
         req.session.organizerId = user._id.toString();
         req.session.organizerRole = user.role;

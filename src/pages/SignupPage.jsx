@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ShieldAlert,
   Lock,
-  Terminal,
   Info,
   LogOut,
 } from 'lucide-react';
@@ -370,22 +369,8 @@ export function SignupPage() {
             </div>
 
             <p className="text-xs text-[#414755] leading-relaxed">
-              Administrator accounts possess platform-wide privileges and require authorized server-side provisioning. Public self-registration is strictly prohibited to preserve multi-tenant security.
+              Administrator accounts possess platform-wide privileges and are provisioned exclusively through authorized internal operations. Public self-registration is strictly disabled to preserve multi-tenant security.
             </p>
-          </div>
-
-          {/* Secure Provisioning Procedure Box */}
-          <div className="p-4 rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] space-y-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#091B39]">
-              <Terminal className="w-4 h-4 text-[#E64B24]" />
-              <span>Authorized Operator CLI Command</span>
-            </div>
-            <p className="text-[11px] text-[#414755]">
-              Run the provisioning script from the server terminal to initialize an administrator:
-            </p>
-            <div className="p-2.5 rounded-xl bg-[#091B39] text-white font-mono text-[11px] overflow-x-auto select-all">
-              node server/scripts/createAdmin.js "Name" "admin@university.edu" "SecurePassword12!"
-            </div>
           </div>
 
           <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">

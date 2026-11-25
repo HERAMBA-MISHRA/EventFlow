@@ -54,10 +54,8 @@ export function DashboardLayout({ children, title, subtitle }) {
       activeBg: 'bg-rose-50 text-rose-700 font-semibold',
       navItems: [
         { name: 'Platform Overview', href: '/admin', icon: LayoutDashboard },
-        { name: 'All Events', href: '#', icon: Calendar, badge: 'Global' },
-        { name: 'User Management', href: '#', icon: Users },
-        { name: 'Activity & Audit', href: '#', icon: Activity },
-        { name: 'Platform Settings', href: '#', icon: Settings },
+        { name: 'Organizer Management', href: '/admin?tab=organizers', icon: Users },
+        { name: 'Platform Events', href: '/admin?tab=events', icon: Calendar, badge: 'Monitor' },
       ],
     },
     organizer: {
@@ -90,7 +88,10 @@ export function DashboardLayout({ children, title, subtitle }) {
 
   const isActive = (href) => {
     if (href === '#') return false;
-    return location.pathname === href;
+    if (href.includes('?')) {
+      return `${location.pathname}${location.search}` === href;
+    }
+    return location.pathname === href && !location.search;
   };
 
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';

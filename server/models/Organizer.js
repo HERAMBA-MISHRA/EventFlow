@@ -32,6 +32,27 @@ const organizerSchema = new mongoose.Schema(
       default: 'organizer',
       immutable: true, // Prevents client or accidental role escalation
     },
+    status: {
+      type: String,
+      enum: ['active', 'suspended'],
+      default: 'active',
+      index: true,
+    },
+    suspendedAt: {
+      type: Date,
+      default: null,
+    },
+    suspensionReason: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Suspension reason cannot exceed 500 characters'],
+      default: null,
+    },
+    sessionVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     eventCount: {
       type: Number,
       default: 0,
@@ -67,6 +88,9 @@ organizerSchema.methods.toSafeObject = function () {
     name: this.name,
     email: this.email,
     role: this.role,
+    status: this.status || 'active',
+    suspendedAt: this.suspendedAt || null,
+    suspensionReason: this.suspensionReason || null,
     eventCount: this.eventCount ?? 0,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

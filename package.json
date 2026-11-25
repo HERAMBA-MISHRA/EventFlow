@@ -14,7 +14,8 @@
     "test:integration": "node server/test/auth-integration.test.js",
     "test:roles": "node server/test/three-role-auth.test.js",
     "test:events": "node server/test/event-lifecycle.test.js",
-    "test": "node server/test/db.test.js; node server/test/auth.test.js; node server/test/auth-integration.test.js",
+    "test:admin": "node server/test/admin-verification.test.js",
+    "test": "node server/test/db.test.js && node server/test/auth.test.js && node server/test/auth-integration.test.js && node server/test/three-role-auth.test.js && node server/test/event-lifecycle.test.js && node server/test/admin-verification.test.js",
     "admin:create": "node server/scripts/createAdmin.js"
   },
   "dependencies": {

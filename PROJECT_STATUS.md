@@ -54,6 +54,7 @@
   - `participant` (Student / Attendee)
 - **Database Model (`server/models/Organizer.js`)**:
   - `role`: enum `['admin', 'organizer', 'participant']` with `immutable: true`.
+  - `status`: enum `['active', 'suspended']` with `suspendedAt`, `suspensionReason`, and `sessionVersion` for account governance and session invalidation.
   - `eventCount`: integer 0–5, used for concurrency-safe quota enforcement.
   - Passwords hashed with Argon2id (19 MiB memory, 2 iterations, 1 parallelism).
   - Globally unique normalized email index (case-insensitive, trimmed).
@@ -115,7 +116,21 @@
 - **`src/App.jsx`** — New routes: `/events/create`, `/events/:id` (both protected to `organizer` role).
 - **`src/components/layout/DashboardLayout.jsx`** — Organizer sidebar updated with working nav links to `/events/create`.
 
-### C. Removal of Fake Functionality (Rule 3 Compliance)
+### C. Administrator Dashboard & Governance (Block 1 — COMPLETED & VERIFIED)
+- **Admin Provisioning Security (`server/scripts/createAdmin.js`, `src/pages/SignupPage.jsx`, `README.md`)**:
+  - Removed internal CLI provisioning commands from public `/signup` UI.
+  - Moved operator provisioning docs to `README.md` (`npm run admin:create`).
+  - Updated `createAdmin.js` to use masked interactive password input (`*`) so credentials are not exposed in shell history or logs.
+- **Admin Backend API (`server/routes/admin.js`, `server/validators/admin.js`)**:
+  - `GET /api/admin/overview` — Real MongoDB counts (`totalOrganizers`, `activeOrganizers`, `suspendedOrganizers`, `totalEvents`, `activeEvents`, `draftEvents`, `completedEvents`, `cancelledEvents`, `eventQuotaLimit`), `recentEvents`, and `auditLog`.
+  - `GET /api/admin/organizers` — Organizer listing with search & status filtering (`active`, `suspended`), never exposing `passwordHash`.
+  - `GET /api/admin/organizers/:id` — Detailed organizer profile + their created events.
+  - `PATCH /api/admin/organizers/:id/status` — CSRF-protected & Zod-validated activation/suspension. Immediately invalidates active sessions (`requireAuth` destroys session and returns HTTP 403 `ACCOUNT_SUSPENDED`; login also blocked with HTTP 403).
+  - `GET /api/admin/events` & `GET /api/admin/events/:id` — Read-only platform event monitoring with search, status, and type filters.
+- **Admin Frontend (`src/api/admin.js`, `src/pages/AdminDashboard.jsx`, `src/components/layout/DashboardLayout.jsx`)**:
+  - Multi-tab workspace: Platform Overview, Organizer Management (search, filter, details modal, suspend/activate confirmation modal), and Platform Events (read-only monitoring & detail modal).
+
+### D. Removal of Fake Functionality (Rule 3 Compliance)
 - **Admin Dashboard (`/admin`)**: Live `GET /api/admin/overview` telemetry only.
 - **Organizer Dashboard (`/organizer`)**: Real event data from MongoDB or genuine zero state.
 - **Participant Dashboard (`/participant`)**: Genuine empty state; no fabricated registrations.
@@ -124,7 +139,7 @@
 
 ## 3. Test Verification & Code Health
 
-All **60 automated tests** across **5 suites** pass with **100% success rate**:
+All **71 automated tests** across **6 suites** pass with **100% success rate**:
 
 | Suite | Command | Tests | Status |
 |---|---|---|---|
@@ -133,6 +148,7 @@ All **60 automated tests** across **5 suites** pass with **100% success rate**:
 | Frontend↔Backend Auth | `npm run test:integration` | **15 / 15** | ✅ PASS |
 | Three-Role Auth | `npm run test:roles` | **12 / 12** | ✅ PASS |
 | Event Lifecycle & Quota | `npm run test:events` | **8 / 8** | ✅ PASS |
+| Admin & Backend Verification | `npm run test:admin` | **11 / 11** | ✅ PASS |
 | **Frontend Build** | `npm run build` | **0 errors** | ✅ PASS |
 
 **Event lifecycle test coverage (`npm run test:events`)**:

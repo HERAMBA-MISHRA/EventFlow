@@ -65,6 +65,7 @@ async function runEventLifecycleTestSuite() {
   process.env.TEST_SKIP_RATE_LIMIT = 'true';
 
   let server = null;
+  let sessionMiddleware = null;
   const TEST_PORT = 5097;
   const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;
 
@@ -85,7 +86,8 @@ async function runEventLifecycleTestSuite() {
     app.use(corsMiddleware);
     app.use(express.json());
     app.use(cookieParser(process.env.SESSION_SECRET || 'test_secret_32_characters_minimum_len'));
-    app.use(createSessionMiddleware());
+    sessionMiddleware = createSessionMiddleware();
+    app.use(sessionMiddleware);
 
     app.use('/api/health', healthRouter);
     app.use('/api/auth', authRouter);
@@ -513,7 +515,11 @@ async function runEventLifecycleTestSuite() {
     }
 
     if (server) {
+      server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));
+    }
+    if (sessionMiddleware?.store && typeof sessionMiddleware.store.close === 'function') {
+      await sessionMiddleware.store.close();
     }
     await disconnectDB();
 
@@ -525,7 +531,7 @@ async function runEventLifecycleTestSuite() {
   console.log('====================================================\n');
 
   if (failed > 0) {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 

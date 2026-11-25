@@ -27,6 +27,42 @@ export const requireAuth = async (req, res, next) => {
       });
     }
 
+    if (user.status === 'suspended') {
+      // Immediately invalidate active session for suspended accounts
+      req.session.destroy(() => {});
+      res.clearCookie('eventflow.sid', {
+        path: '/',
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+      });
+      return res.status(403).json({
+        success: false,
+        message: 'Your account has been suspended. Please contact platform administration.',
+        code: 'ACCOUNT_SUSPENDED',
+      });
+    }
+
+    // Reject sessions issued prior to an account suspension/invalidation
+    const currentSessionVersion = user.sessionVersion ?? 0;
+    if (
+      currentSessionVersion > 0 &&
+      req.session.sessionVersion !== currentSessionVersion
+    ) {
+      req.session.destroy(() => {});
+      res.clearCookie('eventflow.sid', {
+        path: '/',
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+      });
+      return res.status(401).json({
+        success: false,
+        message: 'Your session has been invalidated. Please log in again.',
+        code: 'SESSION_INVALIDATED',
+      });
+    }
+
     // Attach user to request (both req.user and legacy req.organizer)
     req.user = user;
     req.organizer = user;

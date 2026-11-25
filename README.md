@@ -204,6 +204,20 @@ There is still a lot to build, test, and improve. The objective is not simply to
 
 ---
 
+## Internal Developer Operations
+
+### Administrator Provisioning
+
+Administrator accounts (`role: "admin"`) cannot be created through public signup endpoints (`POST /api/auth/signup` rejects `role: "admin"` with `HTTP 403`). Administrators must be provisioned from an authorized server terminal using the interactive CLI script:
+
+```bash
+npm run admin:create
+```
+
+The script prompts for the administrator's full name, email address, and password using masked interactive terminal input (so credentials are not exposed in shell history or process listings), validates a minimum 12-character password, and hashes it with Argon2id before storing it in MongoDB.
+
+---
+
 ## Project Status
 
 **Status:** Active Development
