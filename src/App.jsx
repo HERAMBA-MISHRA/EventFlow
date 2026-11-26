@@ -10,6 +10,8 @@ import OrganizerDashboard from './pages/OrganizerDashboard';
 import ParticipantDashboard from './pages/ParticipantDashboard';
 import CreateEventPage from './pages/CreateEventPage';
 import EventWorkspacePage from './pages/EventWorkspacePage';
+import PublicRegistrationPage from './pages/PublicRegistrationPage';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 /**
  * Resets window scroll position to the top on route transitions
@@ -43,6 +45,7 @@ export default function App() {
       <BrowserRouter>
         <ScrollToTop />
         <Routes>
+          <Route path="/register/:slug" element={<PublicRegistrationPage />} />
           {/* Public Marketing & Auth Routes */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -77,7 +80,9 @@ export default function App() {
             path="/events/:id"
             element={
               <ProtectedRoute allowedRoles={['organizer']}>
-                <EventWorkspacePage />
+                <ErrorBoundary>
+                  <EventWorkspacePage />
+                </ErrorBoundary>
               </ProtectedRoute>
             }
           />

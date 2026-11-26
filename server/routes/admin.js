@@ -1,14 +1,12 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import Organizer from '../models/Organizer.js';
-import Event from '../models/Event.js';
+import Event, { EVENT_QUOTA_LIMIT } from '../models/Event.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { doubleCsrfProtection } from '../middleware/csrf.js';
 import { updateOrganizerStatusSchema, validateAdminBody } from '../validators/admin.js';
 
 const router = express.Router();
-
-const EVENT_QUOTA_LIMIT = 5;
 
 // Every endpoint in this router requires an authenticated administrator session
 router.use(requireAuth);
@@ -19,7 +17,7 @@ const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 /**
  * Helper to serialize an organizer record safely (never exposes passwordHash).
  */
-const formatSafeOrganizer = (doc) => ({
+const formatSafeOrganizer = (doc, eventCount) => ({
   id: doc._id.toString(),
   name: doc.name,
   email: doc.email,
@@ -27,11 +25,19 @@ const formatSafeOrganizer = (doc) => ({
   status: doc.status || 'active',
   suspendedAt: doc.suspendedAt || null,
   suspensionReason: doc.suspensionReason || null,
-  eventCount: doc.eventCount ?? 0,
+  eventCount,
   eventLimit: EVENT_QUOTA_LIMIT,
   createdAt: doc.createdAt,
   updatedAt: doc.updatedAt,
 });
+
+const countOwnedEvents = async (accounts) => {
+  const counts = await Event.aggregate([
+    { $match: { organizerId: { $in: accounts.map(({ _id }) => _id) } } },
+    { $group: { _id: '$organizerId', count: { $sum: 1 } } },
+  ]);
+  return new Map(counts.map(({ _id, count }) => [_id.toString(), count]));
+};
 
 /**
  * Helper to serialize an event record with populated organizer metadata for read-only monitoring.
@@ -94,7 +100,7 @@ router.get('/overview', async (req, res, next) => {
       Event.countDocuments({ status: 'draft' }),
       Event.countDocuments({ status: 'completed' }),
       Event.countDocuments({ status: 'cancelled' }),
-      Organizer.find({}, 'name email role status eventCount createdAt')
+      Organizer.find({}, 'name email role status createdAt')
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
@@ -107,13 +113,14 @@ router.get('/overview', async (req, res, next) => {
 
     const totalUsers = totalOrganizers + totalParticipants + totalAdmins;
 
+    const recentCounts = await countOwnedEvents(recentAccounts);
     const auditLog = recentAccounts.map((account) => ({
       id: account._id.toString(),
       name: account.name,
       email: account.email,
       role: account.role,
       status: account.status || 'active',
-      eventCount: account.eventCount ?? 0,
+      eventCount: recentCounts.get(account._id.toString()) ?? 0,
       createdAt: account.createdAt,
     }));
 
@@ -168,14 +175,18 @@ router.get('/organizers', async (req, res, next) => {
 
     const organizers = await Organizer.find(
       query,
-      'name email role status suspendedAt suspensionReason eventCount createdAt updatedAt'
+      'name email role status suspendedAt suspensionReason createdAt updatedAt'
     )
       .sort({ createdAt: -1 })
       .lean();
+    const counts = await countOwnedEvents(organizers);
 
     return res.status(200).json({
       success: true,
-      organizers: organizers.map(formatSafeOrganizer),
+      organizers: organizers.map((organizer) => formatSafeOrganizer(
+        organizer,
+        counts.get(organizer._id.toString()) ?? 0
+      )),
       quotaLimit: EVENT_QUOTA_LIMIT,
     });
   } catch (error) {
@@ -200,7 +211,7 @@ router.get('/organizers/:id', async (req, res, next) => {
 
     const organizer = await Organizer.findOne(
       { _id: id, role: 'organizer' },
-      'name email role status suspendedAt suspensionReason eventCount createdAt updatedAt'
+      'name email role status suspendedAt suspensionReason createdAt updatedAt'
     ).lean();
 
     if (!organizer) {
@@ -217,7 +228,7 @@ router.get('/organizers/:id', async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      organizer: formatSafeOrganizer(organizer),
+      organizer: formatSafeOrganizer(organizer, events.length),
       events: events.map((ev) => ({
         id: ev._id.toString(),
         title: ev.title,
@@ -304,7 +315,7 @@ router.patch(
           status === 'suspended'
             ? `Organizer "${organizer.name}" has been suspended.`
             : `Organizer "${organizer.name}" has been reactivated.`,
-        organizer: formatSafeOrganizer(organizer),
+        organizer: formatSafeOrganizer(organizer, await Event.countDocuments({ organizerId: organizer._id })),
       });
     } catch (error) {
       next(error);

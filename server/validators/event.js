@@ -1,4 +1,56 @@
 import { z } from 'zod';
+import { fieldTypes, isChoiceField, mandatoryFields } from '../../shared/registrationForm.js';
+
+const eventDate = z.union([z.string().trim().min(1), z.date()]).pipe(z.coerce.date());
+const eventCapacity = z.union([z.number(), z.string().trim().min(1)]).pipe(
+  z.coerce.number()
+    .int('Capacity must be an integer')
+    .min(1, 'Capacity must be at least 1')
+    .max(50000, 'Capacity cannot exceed 50,000')
+);
+
+export const registrationFormSchema = z.array(z.object({
+  id: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/, 'Invalid field identifier')
+    .refine((id) => !['__proto__', 'constructor', 'prototype'].includes(id), 'Reserved field identifier'),
+  label: z.string().trim().min(1).max(120),
+  type: z.enum(Object.keys(fieldTypes)),
+  required: z.boolean().default(false),
+  options: z.array(z.string().trim().min(1).max(120)).max(30).optional(),
+  placeholder: z.string().trim().max(200).optional(),
+  fixed: z.boolean().default(false),
+})).max(40).superRefine((fields, ctx) => {
+  const addIssue = (message, path = []) => ctx.addIssue({ code: 'custom', message, path });
+  const identifiers = new Set();
+
+  fields.forEach((field, index) => {
+    if (identifiers.has(field.id)) addIssue('Field identifiers must be unique', [index, 'id']);
+    identifiers.add(field.id);
+    if (field.fixed && !mandatoryFields.some(({ id }) => id === field.id)) {
+      addIssue('Only mandatory fields can be fixed', [index, 'fixed']);
+    }
+
+    const options = field.options ?? [];
+    if (isChoiceField(field.type)) {
+      const minimum = field.type === 'radio' ? 2 : 1;
+      if (options.length < minimum) {
+        addIssue(`${field.label} needs at least ${minimum} choice option(s)`, [index, 'options']);
+      }
+      if (new Set(options.map((option) => option.toLowerCase())).size !== options.length) {
+        addIssue(`${field.label} has duplicate options`, [index, 'options']);
+      }
+    } else if (options.length) {
+      addIssue('Only choice fields can have options', [index, 'options']);
+    }
+  });
+
+  for (const mandatory of mandatoryFields) {
+    const field = fields.find(({ id }) => id === mandatory.id);
+    if (!field || field.type !== mandatory.type || field.label !== mandatory.label ||
+        !field.required || !field.fixed) {
+      addIssue(`${mandatory.label} must remain a mandatory fixed field`);
+    }
+  }
+});
 
 /**
  * Zod Schemas for Event Validation
@@ -19,9 +71,9 @@ export const createEventSchema = z
       .trim()
       .min(10, 'Event description must be at least 10 characters long')
       .max(5000, 'Event description cannot exceed 5000 characters'),
-    startDate: z.coerce.date({ required_error: 'Start date is required' }),
-    endDate: z.coerce.date({ required_error: 'End date is required' }),
-    registrationDeadline: z.coerce.date({ required_error: 'Registration deadline is required' }),
+    startDate: eventDate,
+    endDate: eventDate,
+    registrationDeadline: eventDate,
     locationType: z.enum(['in-person', 'virtual', 'hybrid'], {
       required_error: 'Location type is required',
     }),
@@ -30,12 +82,7 @@ export const createEventSchema = z
       .trim()
       .min(1, 'Venue or link is required')
       .max(500, 'Venue or link cannot exceed 500 characters'),
-    capacity: z.coerce
-      .number()
-      .int('Capacity must be an integer')
-      .min(1, 'Capacity must be at least 1')
-      .max(50000, 'Capacity cannot exceed 50,000')
-      .default(100),
+    capacity: eventCapacity.default(100),
     bannerUrl: z.string().url('Invalid banner URL').optional().nullable().or(z.literal('')),
   })
   .refine((data) => data.endDate > data.startDate, {
@@ -54,27 +101,21 @@ export const updateEventSchema = z
       .enum(['Hackathon', 'Coding Contest', 'Pitching Competition', 'Workshop / Session', 'Other'])
       .optional(),
     description: z.string().trim().min(10).max(5000).optional(),
-    startDate: z.coerce.date().optional(),
-    endDate: z.coerce.date().optional(),
-    registrationDeadline: z.coerce.date().optional(),
+    startDate: eventDate.optional(),
+    endDate: eventDate.optional(),
+    registrationDeadline: eventDate.optional(),
     locationType: z.enum(['in-person', 'virtual', 'hybrid']).optional(),
     venueOrLink: z.string().trim().min(1).max(500).optional(),
-    capacity: z.coerce.number().int().min(1).max(50000).optional(),
+    capacity: eventCapacity.optional(),
     status: z.enum(['draft', 'published', 'completed', 'cancelled']).optional(),
     bannerUrl: z.string().url('Invalid banner URL').optional().nullable().or(z.literal('')),
-    formSchema: z
-      .array(
-        z.object({
-          id: z.string(),
-          label: z.string().trim().min(1),
-          type: z.enum(['text', 'email', 'tel', 'number', 'select', 'textarea', 'checkbox', 'file']),
-          required: z.boolean().default(false),
-          options: z.array(z.string().trim()).optional(),
-          placeholder: z.string().trim().optional(),
-          fixed: z.boolean().default(false),
-        })
-      )
-      .optional(),
+    formSchema: registrationFormSchema.optional(),
+    formPublished: z.boolean().optional(),
+    formDetails: z.strictObject({
+      title: z.string().trim().max(120),
+      description: z.string().trim().max(2000),
+      instructions: z.string().trim().max(2000),
+    }).optional(),
     rubric: z
       .array(
         z.object({

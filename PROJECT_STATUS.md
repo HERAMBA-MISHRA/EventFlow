@@ -4,6 +4,8 @@
 **Tagline**: Plan. Conduct. Evaluate. Certify.  
 **Tech Stack**: React 19, Vite 8, Tailwind CSS v4, React Router v7, GSAP + ScrollTrigger, Node.js, Express 5, Mongoose 9, MongoDB Atlas, Argon2id, Zod, express-session, connect-mongo, csrf-csrf  
 **Repository Branch**: `main`  
+**Development Stage**: Block 3 complete. Next block is Participant Communication and Judge Assignment.
+
 **Guiding Principle**: Real functionality over fake displays. Every operational UI element connects directly to verified backend logic and persistent MongoDB data.
 
 ---
@@ -39,7 +41,7 @@
             └─────────────────────────┼──────────────────────────────┘
                                       ▼
                          [ MongoDB Atlas Database ]
-           Collections: `organizers` (with eventCount), `events`, `sessions`
+     Collections: `organizers`, `events` (quota source), `registrations`, `sessions`
              (Argon2id Hashed Passwords, Immutable Roles, Concurrency-safe Quota)
 ```
 
@@ -55,7 +57,7 @@
 - **Database Model (`server/models/Organizer.js`)**:
   - `role`: enum `['admin', 'organizer', 'participant']` with `immutable: true`.
   - `status`: enum `['active', 'suspended']` with `suspendedAt`, `suspensionReason`, and `sessionVersion` for account governance and session invalidation.
-  - `eventCount`: integer 0–5, used for concurrency-safe quota enforcement.
+  - `eventCount` is a compatibility mirror. The event collection supplies the quota count, and `eventQuotaVersion` serializes concurrent quota changes.
   - Passwords hashed with Argon2id (19 MiB memory, 2 iterations, 1 parallelism).
   - Globally unique normalized email index (case-insensitive, trimmed).
 - **Session Security & CSRF (`server/config/session.js`, `server/middleware/csrf.js`)**:
@@ -71,50 +73,25 @@
 - **Elimination of Unsafe Role Defaults**:
   - `getRoleDashboardPath(role)` fails closed — invalid roles return `null` and redirect to `/login`.
 
-### B. Event Lifecycle Management (Organizer Workspace)
+### B. Block 2 — Organizer Event Management and Registration Form Configuration
 
-**Backend (`server/`)**:
-- **`server/models/Event.js`** — Full Mongoose schema:
-  - Fields: `organizerId` (ref), `title`, `slug` (unique, auto-generated), `type` (5 enum values), `description`, `startDate`, `endDate`, `registrationDeadline`, `locationType`, `venueOrLink`, `capacity`, `status` (`draft`/`published`/`completed`/`cancelled`), `bannerUrl`, `registrationCount`, `formSchema`, `rubric`.
-  - Default `formSchema`: Name, Email, College/Org, Phone fields pre-seeded.
-  - Default `rubric`: 4 weighted judging criteria (Innovation, Execution, Impact, Presentation) pre-seeded.
-  - Static helper `Event.generateSlug(title)` generates URL-safe slug + nanoid suffix.
-- **`server/validators/event.js`** — Zod schemas:
-  - `createEventSchema`: Full validation including date constraints (`endDate > startDate`, `deadline ≤ startDate`).
-  - `updateEventSchema`: Partial update validation with same date constraint enforcement.
-- **`server/routes/events.js`** — Full CRUD API under `requireAuth` + `requireRole('organizer')`:
-  - `GET /api/events` — All organizer-owned events + live quota telemetry.
-  - `POST /api/events` — Concurrency-safe atomic quota reservation (`findOneAndUpdate` with `eventCount: { $lt: 5 }`). Returns `HTTP 409 EVENT_LIMIT_REACHED` if full.
-  - `GET /api/events/:id` — Single event with ownership enforcement.
-  - `PATCH /api/events/:id` — Update status, formSchema, rubric, settings; ownership enforced.
-  - `DELETE /api/events/:id` — Permanent deletion + atomic `$inc: { eventCount: -1 }` release.
-- **`server/index.js`** — `/api/events` mounted alongside existing routes.
+- **Organizer dashboard.** Reuses the live event list and five-slot quota from `GET /api/events`. It supports text search, status filters, clearing filters, and loading, empty, no-match, and retry states.
+- **Event creation and workspace.** Reuses the organizer-only `/events/create` and `/events/:id` routes, the existing event API client, session and CSRF infrastructure, and the existing workspace tabs. The creation form validates before submission and opens the persisted event. Settings edit title, description, venue or link, and capacity. Rubric configuration remains available. The danger zone requires typing `DELETE`. A concurrent duplicate deletion removes only one event and releases only one slot.
+- **Event lifecycle.** Draft events can be published or cancelled. Published events can return to draft, be completed, or be cancelled. Completed and cancelled events are terminal. The API rejects invalid transitions and checks partial date edits against the stored dates. Organizers can only manage events they own.
+- **Registration form editor.** The existing workspace tab now supports editing, removing and moving custom fields, required and optional settings, configurable choices, and a live preview. Supported types are short text, long text, email, phone number, number, date, dropdown, single-answer multiple choice, and checkbox. Full Name (`fullName`) and Email Address (`email`) have fixed IDs, labels, and types. Other IDs remain stable when fields are edited or reordered.
+- **Schema and API.** The Mongoose `Event` document still owns the ordered `formSchema` array and the boolean `formPublished`, which defaults to false. The existing CSRF-protected `PATCH /api/events/:id` validates the mandatory fields, unique IDs, field types, and choice options. A dropdown needs at least one option, and a multiple-choice field needs at least two. Duplicate options are rejected regardless of case. The validator allows up to 40 fields and 30 options per field, subject to the existing JSON request-size limit.
+- **Publication.** Save Draft stores the current configuration and sets `formPublished` to false. Publish Form validates and saves the current configuration with `formPublished: true`. Unsaved edits leave the stored form and publication state intact. A schema update without an explicit publish flag returns the form to draft. Form publication is independent of event status, so organizers can prepare and publish the form while an event is still a draft. Completed and cancelled events retain the last saved form and lock form changes. `EventWorkspacePage` validates the `PATCH /api/events/:id` response, normalizes `formDetails` on save, displays inline status/form error banners, and is wrapped in an `ErrorBoundary` to prevent blank screens on render failures.
+- **Existing records.** No bulk migration is needed. The editor restores missing or changed mandatory fields when opening a legacy configuration and persists the repair when saved. Legacy dropdowns with missing choices must be repaired before saving. Existing file fields can be retained in drafts and must be removed or converted before publication.
 
-**Frontend (`src/`)**:
-- **`src/api/events.js`** — Typed API client: `getEvents()`, `getEventById(id)`, `createEvent(payload)`, `updateEvent(id, payload)`, `deleteEvent(id)`. Shares CSRF/session infrastructure from `src/api/auth.js`.
-- **`src/pages/OrganizerDashboard.jsx`** — Live data dashboard:
-  - Fetches real events from `/api/events` on mount with retry on error.
-  - Displays real quota bar (X of 5 slots used), color-coded at limit.
-  - Create button disabled with explanatory message when `eventCount === 5`.
-  - Genuine empty state when 0 events exist.
-  - Real event cards with status badge, type, dates, location, registration fill bar, and "Open Workspace" link.
-- **`src/pages/CreateEventPage.jsx`** — Full creation form:
-  - Client-side validation (title, description, dates, capacity) with inline field errors.
-  - Submits to `/api/events` via CSRF-protected POST.
-  - Navigates to `/events/:id` on success.
-  - Shows `EVENT_LIMIT_REACHED` gracefully.
-- **`src/pages/EventWorkspacePage.jsx`** — 7-tab workspace:
-  - **Overview**: Event details, description, registration capacity bar, timeline milestones.
-  - **Registration Form**: Visual field list, add/remove custom fields (types: text, textarea, number, tel, select, checkbox), save to MongoDB.
-  - **Participants**: Authentic zero state pending participant registration engine.
-  - **Judging & Rubrics**: Live rubric criteria editor, add/remove criteria with max scores, save to MongoDB.
-  - **Results & Rankings**: Placeholder pending scoring engine.
-  - **Certificates**: Placeholder pending event completion.
-  - **Settings & Danger Zone**: Title/description/venue/capacity update; permanent deletion with `DELETE` confirmation typing and atomic quota release.
-  - Share public registration URL copy button.
-  - Live status transitions (Draft → Published → Completed).
-- **`src/App.jsx`** — New routes: `/events/create`, `/events/:id` (both protected to `organizer` role).
-- **`src/components/layout/DashboardLayout.jsx`** — Organizer sidebar updated with working nav links to `/events/create`.
+#### Quota incident and reconciliation
+
+The creation page displayed a hard-coded “1 of 5” badge. The previous server reserved a slot only when the stored `Organizer.eventCount` matched MongoDB’s numeric `$lt: 5` query. A missing counter failed that filter and returned the same error as a full quota. A read-only audit of the configured database found five organizers with missing counters and zero owned events. Separate writes for the event and counter also made drift possible if creation rollback or deletion adjustment failed.
+
+The creation page and organizer dashboard now use `GET /api/events`, whose quota is derived from its owned event list. Admin quota displays count owned events as well. Creation and deletion serialize per organizer inside MongoDB transactions and update the compatibility counter in the same commit. Five remains the limit across all event statuses. Local development databases must support transactions through a replica set or sharded cluster.
+
+No bulk reconciliation is required. Users with missing, inflated, or stale counters get the correct quota immediately from their event records. The next successful creation or deletion updates that organizer’s compatibility counter to the committed count. The audit made no production changes.
+
+The workspace Vite process served the updated creation page. The non-watch development backend was restarted from this workspace and returned HTTP 200 on its database health route.
 
 ### C. Administrator Dashboard & Governance (Block 1 — COMPLETED & VERIFIED)
 - **Admin Provisioning Security (`server/scripts/createAdmin.js`, `src/pages/SignupPage.jsx`, `README.md`)**:
@@ -139,33 +116,36 @@
 
 ## 3. Test Verification & Code Health
 
-All **71 automated tests** across **6 suites** pass with **100% success rate**:
+Database-backed suites ran against `eventflow_automated_test` on a disposable loopback MongoDB replica set. The configured database was used only for the separate read-only quota audit.
 
-| Suite | Command | Tests | Status |
-|---|---|---|---|
-| DB & Health | `npm run test:server` | **5 / 5** | ✅ PASS |
-| Auth Security | `npm run test:auth` | **20 / 20** | ✅ PASS |
-| Frontend↔Backend Auth | `npm run test:integration` | **15 / 15** | ✅ PASS |
-| Three-Role Auth | `npm run test:roles` | **12 / 12** | ✅ PASS |
-| Event Lifecycle & Quota | `npm run test:events` | **8 / 8** | ✅ PASS |
-| Admin & Backend Verification | `npm run test:admin` | **11 / 11** | ✅ PASS |
-| **Frontend Build** | `npm run build` | **0 errors** | ✅ PASS |
+| Command | Passed | Failed | Exit code |
+|---|---:|---:|---:|
+| `npm run test:events` | 21 | 0 | 0 |
+| `npm run test:registrations` | 15 | 0 | 0 |
+| `npm test` | 99 | 0 | 0 |
+| Headless browser quota smoke (Block 2 run) | 1 | 0 | 0 |
+| Headless browser registration, roster and Excel smoke | 1 | 0 | 0 |
+| `node server/test/auth-frontend.test.js` (standalone legacy script, Block 2 run) | 5 | 1 | 1 |
+| `npm run build` | — | — | 0 |
 
-**Event lifecycle test coverage (`npm run test:events`)**:
-1. Event creation with MongoDB persistence and quota increment to 1.
-2. Validation failure rejects invalid dates without consuming quota.
-3. Events 2–5 created; quota reaches exactly 5/5.
-4. 6th creation attempt returns `HTTP 409 EVENT_LIMIT_REACHED`.
-5. Ownership isolation: Organizer B denied GET/PATCH/DELETE on Organizer A's event.
-6. Organizer A updates status to published and saves custom form schema.
-7. Event deletion permanently removes document and releases 1 quota slot (eventCount: 4).
-8. Released slot is re-usable immediately (creates 5th event again).
+The seven npm suites reported DB and health (5), authentication (20), frontend/backend authentication (15), three-role authentication (12), event lifecycle and forms (21), administrator verification (11), and participant registration (15). The registration suite checks safe public retrieval, unpublished events, dynamic validation, duplicates, deadlines, concurrent submissions, capacity counts, manual entry, organizer isolation, edits, cancelled and removed registrations, schema history, Excel and CSV output, and rate limits.
 
-**Database Safety**: All tests run strictly against isolated database `eventflow_automated_test`. Production database (`eventflow`) records are 100% preserved.
+The isolated browser run checked counts of 0, 1, 4, and 5, created an event from the form at one existing event, and verified that a stale submit at the limit refreshed the badge and disabled creation. After deleting one event through the API, the reloaded form showed four and re-enabled creation.
 
----
+The Block 3 browser run configured and previewed a disposable form, published the form and event, generated a QR code, registered a guest without an account, displayed the response in the spreadsheet, and downloaded Excel. The production dependency audit exited 0 and reported zero vulnerabilities. Vite reported a chunk-size warning for the main bundle. The separate legacy frontend auth script still expects pre-integration banners and is outside the npm test command.
+
+### Manual browser verification
+
+1. Point development at a disposable MongoDB replica set. Run `npm run server` and `npm run dev` in separate terminals. Open the Vite URL, normally `http://localhost:5173`, and sign in with a test organizer.
+2. Confirm the new organizer sees an empty dashboard. Create an event, try an invalid end date, then correct it and save. Confirm navigation into the workspace and find the event from the dashboard using search and the Draft filter. Try an unmatched search and clear it.
+3. Open Registration Form. Confirm the two required fields are locked. Add a dropdown and a multiple-choice field, enter options, set a field as required, edit its label, move it, and try the controls in Live Preview. Remove a temporary custom field.
+4. Select Save Draft and reload. Confirm order, options and draft status persisted. Try publishing with duplicate choices, correct them, and select Publish Form. Reload, edit a field, and select Save Draft to verify that the saved form returns to draft independently of event status.
+5. Use Settings & Danger to edit event details and verify them after reload. Publish and complete a disposable event to confirm the form becomes read-only. As a second organizer, open the first organizer’s workspace URL and verify access is denied.
+6. Fill the five event slots. Delete one test event by typing `DELETE` in the danger zone, then verify that the dashboard exposes one available slot. To check load and retry states, throttle the dashboard request or stop the local backend, then restart it and choose Retry.
 
 ## 4. Active File Map
+
+`shared/registrationForm.js` defines the field types and mandatory field identities used by the model, validator, and editor.
 
 ```
 server/
@@ -179,21 +159,25 @@ server/
 │   └── security.js                 # Helmet + CORS + centralized error handler
 ├── models/
 │   ├── Organizer.js                # User model (admin/organizer/participant + eventCount)
-│   └── Event.js                    # Event model (formSchema, rubric, status lifecycle)
+│   ├── Event.js                    # Event model (formSchema, formPublished, rubric, lifecycle)
+│   └── Registration.js             # Participant rows, uniqueness and question snapshots
 ├── routes/
 │   ├── auth.js                     # Signup, Login, Logout, Me, CSRF endpoints
 │   ├── admin.js                    # Admin telemetry (real MongoDB aggregation)
 │   ├── events.js                   # Full Event CRUD (quota-enforced)
+│   ├── publicRegistration.js       # Guest form retrieval and submission
+│   ├── registrations.js            # Organizer-owned participants and downloads
 │   └── health.js                   # DB health probe
 ├── validators/
 │   ├── auth.js                     # Zod: signupSchema, loginSchema
-│   └── event.js                    # Zod: createEventSchema, updateEventSchema
+│   └── event.js                    # Zod: event creation, updates, and registration configuration
 ├── test/
 │   ├── db.test.js                  # 5 DB/health tests
 │   ├── auth.test.js                # 20 auth security tests
 │   ├── auth-integration.test.js    # 15 frontend-backend integration tests
 │   ├── three-role-auth.test.js     # 12 three-role tests
-│   └── event-lifecycle.test.js     # 8 event CRUD/quota tests
+│   ├── event-lifecycle.test.js     # 21 event CRUD, quota, and form tests
+│   └── registration.test.js        # 15 guest, roster, capacity, and export tests
 ├── scripts/
 │   └── createAdmin.js              # Secure admin provisioning CLI
 └── index.js                        # Express app entry (mounts all routers)
@@ -223,61 +207,29 @@ src/
 │   ├── OrganizerDashboard.jsx      # Live event list + quota bar
 │   ├── ParticipantDashboard.jsx    # Authentic zero state
 │   ├── CreateEventPage.jsx         # Event creation wizard form
+│   ├── PublicRegistrationPage.jsx  # Public event registration and receipt
 │   └── EventWorkspacePage.jsx      # 7-tab event workspace (Overview → Certificates)
 └── App.jsx                         # Router: /, /login, /signup, /admin, /organizer,
-                                    #         /participant, /events/create, /events/:id
+                                    #         /participant, /events/create, /events/:id, /register/:slug
 ```
 
 ---
 
-## 5. Feature Dependency & Implementation Plan
+## 5. Block 3 — Public Registration and Participant Spreadsheet
 
-```
-1. ✅ Authentication & Role Isolation (COMPLETED & VERIFIED)
-   └── Zero session collisions, strict role immutability, genuine empty states
-        │
-2. ✅ Event Management Engine (COMPLETED & VERIFIED)
-   ├── ✅ Mongoose Event Schema & Model (server/models/Event.js)
-   ├── ✅ Organizer Event CRUD Endpoints (/api/events)
-   ├── ✅ Concurrency-safe 5-event quota enforcement
-   ├── ✅ Zod validation (createEventSchema, updateEventSchema)
-   ├── ✅ Organizer Dashboard with real data, quota bar, event cards
-   ├── ✅ CreateEventPage with live backend validation & redirect
-   └── ✅ EventWorkspacePage: 7-tab workspace (Overview, Forms, Participants,
-             Judging, Results, Certificates, Settings & Danger Zone)
-        │
-3. ⬜ Public Event Registration Engine (NEXT UP)
-   ├── Public event discovery page (/register/:slug)
-   ├── Guest registration form (no account required)
-   ├── Mongoose Registration model (name, email, phone, formData, eventId)
-   ├── Capacity enforcement (atomic decrement via findOneAndUpdate)
-   ├── Duplicate email guard per event (unique compound index on eventId + email)
-   └── Organizer participant roster populated from real registrations
-        │
-4. ⬜ Organizer Participant Management
-   ├── Searchable, filterable participant roster
-   └── CSV export of attendee data
-        │
-5. ⬜ Evaluation & Digital Judging
-   ├── Judge assignment to events
-   ├── Score submission per rubric criterion
-   └── Automated rank calculation & leaderboard
-        │
-6. ⬜ Automated Cryptographic Certificates
-   ├── PDF generation upon event completion
-   └── Public verification endpoint (/verify/:certId)
-```
+- **Form builder and sharing.** The existing editor stores form title, description and instructions, supports duplicating and arranging questions, and previews the same question controls used on the public page. The workspace shows availability and can copy or open the link and generate a QR code. Set `VITE_PUBLIC_APP_URL` to the deployed frontend origin at build time. Localhost links are labelled for local testing. The deployment host must serve the React application for direct visits to `/register/:slug`.
+- **Guest registration.** `GET /api/register/:slug` projects approved event and form information. `POST /api/register/:slug` validates each submitted field against the current schema. A published form on a published event can receive submissions before its deadline while capacity remains. Unknown fields are rejected. Public reads and writes are rate-limited, and the public page omits private virtual and hybrid access links.
+- **Persistence and capacity.** `Registration` stores a UUID, normalized participant email, name, typed responses keyed by field ID, question snapshots, status, and timestamp. A unique event/email index applies across all statuses. Active rows occupy seats. Cancellation and removal free active seats, and a cancelled row can be reactivated if a seat is available. Removal hides the row and retains its history and email reservation. Transactions serialize changes on the event and update its registration count from active rows. MongoDB must support transactions.
+- **Schema evolution.** Until the first registration, custom fields can change freely. After a registration exists, retained fields can be renamed, reordered, made optional, or given additional choices. Existing IDs, types, and choices remain stable, and new fields must be optional. Existing responses retain their question metadata. Events with registration history cannot be permanently deleted through the workspace.
+- **Organizer spreadsheet and export.** The protected roster supports search, sorting, status filters, pagination, per-row and page selection, participant details, manual entry, editing, cancellation, reactivation, and removal. It refreshes after mutations and polls while visible. Organizer-only CSV and Excel exports support all, filtered, and selected rows across pages. CSV escapes formula-like strings, and Excel writes untrusted text as string cells.
 
----
+### Known limitations
 
-## 6. Next Immediate Step
+- Exports are generated within the request. Large rosters with long responses can require more memory and processing time. A selected export accepts up to 5,000 row IDs. Export All and Filtered do not have that selection cap.
+- Guest registration provides an on-screen receipt. Personalized communication, judging execution, rankings, and certificates remain future work.
 
-**Feature Group 3: Public Event Registration Engine**
+### Next development block
 
-Create:
-- `server/models/Registration.js` — Fields: `eventId`, `name`, `email`, `phone`, `collegeOrOrg`, `formData` (dynamic Map), `registeredAt`. Compound unique index on `{ eventId, email }`.
-- `server/routes/register.js` — Public (unauthenticated) endpoints:
-  - `GET /api/register/:slug` — Returns event metadata and form schema for public rendering.
-  - `POST /api/register/:slug` — Atomically increments `registrationCount` on Event, creates Registration document, enforces capacity cap.
-- `src/pages/PublicRegistrationPage.jsx` — Dynamic form rendered from `event.formSchema`, submitted to `/api/register/:slug`.
-- Update `EventWorkspacePage.jsx` Participants tab to fetch and display real `Registration` documents.
+**Participant Communication and Judge Assignment.** Use stable registration IDs and attendee status for recipient and assignment workflows. Keep rubric configuration and evaluation responsibilities in the event workspace.
+
+See [BLOCK_3_IMPLEMENTATION.md](BLOCK_3_IMPLEMENTATION.md) for the mentor report and verification steps.

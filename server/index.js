@@ -9,6 +9,7 @@ import healthRouter from './routes/health.js';
 import authRouter from './routes/auth.js';
 import adminRouter from './routes/admin.js';
 import eventsRouter from './routes/events.js';
+import publicRegistrationRouter from './routes/publicRegistration.js';
 
 // Load environment variables from .env
 dotenv.config();
@@ -27,6 +28,8 @@ app.use(helmetMiddleware);
 
 // 3. CORS Configuration with allowlisted origins and credentials
 app.use(corsMiddleware);
+app.use('/api/register', publicRegistrationRouter);
+app.use('/api/events', express.json({ limit: '192kb' }));
 
 // 4. Request Body Size Limits (Mitigate Denial of Service / Payload Injection)
 app.use(express.json({ limit: '10kb' }));

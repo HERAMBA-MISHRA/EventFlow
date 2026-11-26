@@ -127,7 +127,7 @@ Some of the major milestones so far:
 - Prepared the development environment and MongoDB Atlas setup.
 - Established a block-by-block development approach focused on implementation, testing, and review.
 
-The focus now is on establishing a reliable application foundation before moving into the main product features.
+The application foundation, administrator workspace, and organizer event management are in place.
 
 ## Development Roadmap
 
@@ -140,18 +140,18 @@ Development is divided into milestones so that each part can be implemented and 
 - [x] Finalize the technology stack.
 - [x] Prepare the development environment.
 - [x] Set up MongoDB Atlas.
-- [ ] Complete and verify frontend and backend foundations.
-- [ ] Establish API communication and database connectivity.
+- [x] Complete and verify frontend and backend foundations.
+- [x] Establish API communication and database connectivity.
 
 ### Phase 2: Core Platform
 
-- [ ] Landing page.
-- [ ] Organizer registration and login.
-- [ ] Organizer dashboard.
-- [ ] Event creation and management.
-- [ ] Custom registration form builder.
-- [ ] Public registration pages.
-- [ ] Participant management.
+- [x] Landing page.
+- [x] Organizer registration and login.
+- [x] Organizer dashboard.
+- [x] Event creation and management.
+- [x] Custom registration form builder.
+- [x] Public registration pages.
+- [x] Participant management.
 
 ### Phase 3: Event Operations
 
@@ -194,13 +194,7 @@ The development process follows a few principles:
 
 ## What's Next?
 
-The immediate priority is to establish and verify the application foundation.
-
-Once the foundation is stable, development will move towards the organizer experience, event creation, registration, and participant management.
-
-There is still a lot to build, test, and improve. The objective is not simply to make the application functional, but to create something that organizers can genuinely rely on.
-
-**EventFlow is being built around one idea: event management should feel like one connected process, not a collection of disconnected tasks.**
+The next development block is **Participant Communication and Judge Assignment**. Organizers can now publish public registration forms, manage submitted responses in the participant spreadsheet, and export Excel or CSV.
 
 ---
 
@@ -222,7 +216,9 @@ The script prompts for the administrator's full name, email address, and passwor
 
 **Status:** Active Development
 
-**Current Stage:** Application Foundation
+**Current Stage:** Block 3 complete. Next is Participant Communication and Judge Assignment.
+
+See [PROJECT_STATUS.md](PROJECT_STATUS.md) for implementation details and verification results.
 
 **Last Updated:** November 2026
 

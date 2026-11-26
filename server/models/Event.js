@@ -1,4 +1,7 @@
 import mongoose from 'mongoose';
+import { fieldTypes, mandatoryFields } from '../../shared/registrationForm.js';
+
+export const EVENT_QUOTA_LIMIT = 5;
 
 /**
  * Event Schema for EventFlow
@@ -12,11 +15,11 @@ const formFieldSchema = new mongoose.Schema(
     type: {
       type: String,
       required: true,
-      enum: ['text', 'email', 'tel', 'number', 'select', 'textarea', 'checkbox', 'file'],
+      enum: Object.keys(fieldTypes),
       default: 'text',
     },
     required: { type: Boolean, default: false },
-    options: [{ type: String, trim: true }], // For 'select' dropdowns
+    options: [{ type: String, trim: true }],
     placeholder: { type: String, trim: true },
     fixed: { type: Boolean, default: false }, // Fixed fields (e.g., Name, Email) cannot be removed
   },
@@ -117,11 +120,19 @@ const eventSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    formPublished: {
+      type: Boolean,
+      default: false,
+    },
+    formDetails: {
+      title: { type: String, default: '' },
+      description: { type: String, default: '' },
+      instructions: { type: String, default: '' },
+    },
     formSchema: {
       type: [formFieldSchema],
       default: () => [
-        { id: 'fullName', label: 'Full Name', type: 'text', required: true, fixed: true },
-        { id: 'email', label: 'Email Address', type: 'email', required: true, fixed: true },
+        ...mandatoryFields,
         { id: 'collegeOrOrg', label: 'College / Organization', type: 'text', required: false, fixed: false },
         { id: 'phoneNumber', label: 'Phone Number', type: 'tel', required: false, fixed: false },
       ],
@@ -138,6 +149,7 @@ const eventSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    optimisticConcurrency: true,
     toJSON: {
       transform: (doc, ret) => {
         delete ret.__v;

@@ -1,25 +1,60 @@
 import express from 'express';
 import mongoose from 'mongoose';
-import Event from '../models/Event.js';
+import Event, { EVENT_QUOTA_LIMIT } from '../models/Event.js';
 import Organizer from '../models/Organizer.js';
+import Registration from '../models/Registration.js';
+import { countActive, RegistrationError } from '../services/registrations.js';
+import { compatibleQuestions } from '../validators/registration.js';
+import registrationsRouter from './registrations.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { doubleCsrfProtection } from '../middleware/csrf.js';
 import {
   createEventSchema,
+  registrationFormSchema,
   updateEventSchema,
   validateEvent,
 } from '../validators/event.js';
 
 const router = express.Router();
+const statusTransitions = {
+  draft: ['published', 'cancelled'],
+  published: ['draft', 'completed', 'cancelled'],
+  completed: [],
+  cancelled: [],
+};
 
 // All routes in this router require authentication and organizer role
 router.use(requireAuth);
 router.use(requireRole('organizer'));
+router.use('/:id/registrations', registrationsRouter);
 
 /**
  * Helper to validate MongoDB ObjectId
  */
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+const describeQuota = (used) => ({
+  used,
+  max: EVENT_QUOTA_LIMIT,
+  remaining: Math.max(0, EVENT_QUOTA_LIMIT - used),
+});
+
+// Write the organizer first so simultaneous changes to their events serialize.
+// MongoDB retries a transaction that conflicts with another quota mutation.
+const lockQuota = async (organizerId, session) => {
+  const result = await Organizer.updateOne(
+    { _id: organizerId, role: 'organizer', status: { $ne: 'suspended' } },
+    { $inc: { eventQuotaVersion: 1 } },
+    { session, timestamps: false }
+  );
+  return result.matchedCount === 1;
+};
+
+const saveLegacyCount = (organizerId, eventCount, session) => Organizer.updateOne(
+  { _id: organizerId },
+  { $set: { eventCount } },
+  { session }
+);
 
 /**
  * GET /api/events
@@ -27,9 +62,6 @@ const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
  */
 router.get('/', async (req, res, next) => {
   try {
-    const organizer = await Organizer.findById(req.user._id).select('eventCount');
-    const eventCount = organizer ? organizer.eventCount : 0;
-
     const events = await Event.find({ organizerId: req.user._id })
       .sort({ createdAt: -1 })
       .lean();
@@ -37,11 +69,7 @@ router.get('/', async (req, res, next) => {
     res.status(200).json({
       success: true,
       events,
-      quota: {
-        used: eventCount,
-        max: 5,
-        remaining: Math.max(0, 5 - eventCount),
-      },
+      quota: describeQuota(events.length),
     });
   } catch (error) {
     next(error);
@@ -57,54 +85,44 @@ router.post(
   doubleCsrfProtection,
   validateEvent(createEventSchema),
   async (req, res, next) => {
-    let reserved = false;
     try {
-      // 1. Concurrency-safe atomic quota reservation
-      const organizer = await Organizer.findOneAndUpdate(
-        { _id: req.user._id, role: 'organizer', eventCount: { $lt: 5 } },
-        { $inc: { eventCount: 1 } },
-        { returnDocument: 'after' }
-      );
+      const organizerId = req.user._id;
+      const result = await mongoose.connection.transaction(async (session) => {
+        if (!(await lockQuota(organizerId, session))) return null;
+        const used = await Event.countDocuments({ organizerId }).session(session);
+        if (used >= EVENT_QUOTA_LIMIT) return { quota: describeQuota(used) };
 
-      if (!organizer) {
+        const event = new Event({
+          ...req.validatedData,
+          slug: Event.generateSlug(req.validatedData.title),
+          organizerId,
+        });
+        await event.save({ session });
+        await saveLegacyCount(organizerId, used + 1, session);
+        return { event, quota: describeQuota(used + 1) };
+      });
+
+      if (!result) {
+        return res.status(403).json({
+          success: false,
+          code: 'FORBIDDEN',
+          message: 'This organizer account cannot create events.',
+        });
+      }
+      if (!result.event) {
         return res.status(409).json({
           success: false,
           code: 'EVENT_LIMIT_REACHED',
-          message:
-            'Organizers are strictly limited to a maximum of 5 events. Please delete an existing event to free up a slot.',
+          message: 'Event quota limit reached. Delete an existing event to free a slot.',
+          quota: result.quota,
         });
       }
 
-      reserved = true;
-
-      // 2. Generate slug
-      const slug = Event.generateSlug(req.validatedData.title);
-
-      // 3. Persist Event
-      const event = await Event.create({
-        ...req.validatedData,
-        slug,
-        organizerId: req.user._id,
-      });
-
       res.status(201).json({
         success: true,
-        event,
-        quota: {
-          used: organizer.eventCount,
-          max: 5,
-          remaining: Math.max(0, 5 - organizer.eventCount),
-        },
+        ...result,
       });
     } catch (error) {
-      // Rollback reservation if database save failed
-      if (reserved) {
-        try {
-          await Organizer.findByIdAndUpdate(req.user._id, { $inc: { eventCount: -1 } });
-        } catch (rollbackErr) {
-          console.error('[Event Creation] Rollback failed:', rollbackErr.message);
-        }
-      }
       next(error);
     }
   }
@@ -147,7 +165,7 @@ router.get('/:id', async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      event,
+      event: { ...event.toJSON(), hasRegistrations: Boolean(await Registration.exists({ eventId: id })) },
     });
   } catch (error) {
     next(error);
@@ -193,15 +211,89 @@ router.patch(
         });
       }
 
-      // Apply validated updates
-      Object.assign(event, req.validatedData);
+      const updates = req.validatedData;
+      const hasRegistrations = Boolean(await Registration.exists({ eventId: event._id }));
+      if (hasRegistrations && updates.formSchema && !compatibleQuestions(event.formSchema, updates.formSchema)) {
+        return res.status(409).json({
+          code: 'FORM_HISTORY_LOCKED',
+          message: 'Existing questions keep their types and choices once responses exist. New questions must be optional.',
+        });
+      }
+      if (updates.capacity !== undefined && updates.capacity < await countActive(event._id)) {
+        return res.status(409).json({
+          code: 'CAPACITY_BELOW_REGISTRATIONS',
+          message: 'Capacity cannot be lower than the number of active registrations.',
+        });
+      }
+      const nextStatus = updates.status ?? event.status;
+      if (nextStatus !== event.status && !statusTransitions[event.status]?.includes(nextStatus)) {
+        return res.status(409).json({
+          success: false,
+          code: 'INVALID_EVENT_TRANSITION',
+          message: `Event status cannot change from ${event.status} to ${nextStatus}.`,
+        });
+      }
+
+      const editsForm = updates.formSchema !== undefined || updates.formDetails !== undefined;
+      const changesForm = editsForm || updates.formPublished !== undefined;
+      if (changesForm && statusTransitions[nextStatus].length === 0) {
+        return res.status(409).json({
+          success: false,
+          code: 'FORM_CLOSED',
+          message: 'Registration forms are read-only for completed or cancelled events.',
+        });
+      }
+
+      if (updates.formPublished === true) {
+        const form = updates.formSchema ?? event.toObject().formSchema;
+        const result = registrationFormSchema.safeParse(form);
+        if (!result.success) {
+          return res.status(400).json({
+            success: false,
+            code: 'VALIDATION_ERROR',
+            message: result.error.issues[0].message,
+          });
+        }
+        if (result.data.some(({ type }) => type === 'file')) {
+          return res.status(400).json({
+            success: false,
+            code: 'VALIDATION_ERROR',
+            message: 'Change or remove legacy file fields before publishing.',
+          });
+        }
+      } else if (editsForm) {
+        // A schema edit needs an explicit publish action to retain publication.
+        updates.formPublished = false;
+      }
+
+      if (updates.startDate || updates.endDate || updates.registrationDeadline) {
+        const start = updates.startDate ?? event.startDate;
+        const end = updates.endDate ?? event.endDate;
+        const deadline = updates.registrationDeadline ?? event.registrationDeadline;
+        if (end <= start || deadline > start) {
+          return res.status(400).json({
+            success: false,
+            code: 'VALIDATION_ERROR',
+            message: 'End time must follow the start, and the registration deadline must be on or before the start.',
+          });
+        }
+      }
+
+      Object.assign(event, updates);
       await event.save();
 
       res.status(200).json({
         success: true,
-        event,
+        event: { ...event.toJSON(), hasRegistrations },
       });
     } catch (error) {
+      if (error instanceof mongoose.Error.VersionError) {
+        return res.status(409).json({
+          success: false,
+          code: 'EVENT_CHANGED',
+          message: 'This event changed while saving. Reload the workspace and try again.',
+        });
+      }
       next(error);
     }
   }
@@ -209,7 +301,7 @@ router.patch(
 
 /**
  * DELETE /api/events/:id
- * Permanently deletes an event, cascades cleanup, and releases 1 quota slot.
+ * Permanently deletes an event without registration history and releases one quota slot.
  */
 router.delete('/:id', doubleCsrfProtection, async (req, res, next) => {
   try {
@@ -242,26 +334,39 @@ router.delete('/:id', doubleCsrfProtection, async (req, res, next) => {
       });
     }
 
-    // Cascade deletion of event
-    await Event.findByIdAndDelete(id);
+    const organizerId = req.user._id;
+    const result = await mongoose.connection.transaction(async (session) => {
+      if (!(await lockQuota(organizerId, session))) return { forbidden: true };
+      const deleted = await Event.findOneAndDelete({ _id: id, organizerId }).session(session);
+      if (!deleted) return {};
+      if (await Registration.exists({ eventId: id }).session(session)) {
+        throw new RegistrationError(409, 'EVENT_HAS_REGISTRATIONS', 'Events with registration history cannot be permanently deleted.');
+      }
 
-    // Atomically release 1 quota slot
-    const updatedOrganizer = await Organizer.findByIdAndUpdate(
-      req.user._id,
-      { $inc: { eventCount: -1 } },
-      { returnDocument: 'after' }
-    );
+      const used = await Event.countDocuments({ organizerId }).session(session);
+      await saveLegacyCount(organizerId, used, session);
+      return { quota: describeQuota(used) };
+    });
 
-    const newCount = updatedOrganizer ? Math.max(0, updatedOrganizer.eventCount) : 0;
+    if (result.forbidden) {
+      return res.status(403).json({
+        success: false,
+        code: 'FORBIDDEN',
+        message: 'This organizer account cannot delete events.',
+      });
+    }
+    if (!result.quota) {
+      return res.status(404).json({
+        success: false,
+        code: 'EVENT_NOT_FOUND',
+        message: 'Event not found.',
+      });
+    }
 
     res.status(200).json({
       success: true,
       message: 'Event permanently deleted and 1 quota slot released.',
-      quota: {
-        used: newCount,
-        max: 5,
-        remaining: Math.max(0, 5 - newCount),
-      },
+      quota: result.quota,
     });
   } catch (error) {
     next(error);

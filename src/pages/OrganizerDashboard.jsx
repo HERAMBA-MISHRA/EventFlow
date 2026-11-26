@@ -14,6 +14,7 @@ import {
   ShieldAlert,
   Loader2,
   Layers,
+  Search,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { eventsApi } from '../api/events';
@@ -32,6 +33,8 @@ export function OrganizerDashboard() {
   const [quota, setQuota] = useState({ used: 0, max: 5, remaining: 5 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
 
   const loadEvents = async () => {
     try {
@@ -90,6 +93,17 @@ export function OrganizerDashboard() {
   ];
 
   const isAtLimit = quota.used >= quota.max;
+
+  // Filter events by search term and status
+  const filteredEvents = events.filter((ev) => {
+    const matchesSearch =
+      !searchTerm ||
+      ev.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      ev.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      ev.type?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = !statusFilter || ev.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
 
   return (
     <DashboardLayout
@@ -208,7 +222,7 @@ export function OrganizerDashboard() {
 
         {/* Real Events Management Section */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h3 className="text-lg font-bold text-[#091B39] flex items-center gap-2">
                 <FolderKanban className="w-5 h-5 text-[#E64B24]" />
@@ -231,12 +245,41 @@ export function OrganizerDashboard() {
             )}
           </div>
 
+          {/* Search and Status Filter */}
+          {events.length > 0 && (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#414755]" />
+                <input
+                  type="text"
+                  aria-label="Search events"
+                  placeholder="Search by title, type or description..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-sm text-[#091B39] placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all"
+                />
+              </div>
+              <select
+                aria-label="Filter events by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-sm text-[#091B39] focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all cursor-pointer"
+              >
+                <option value="">All Statuses</option>
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+          )}
+
           {loading ? (
             <div className="p-16 bg-white rounded-3xl border border-[#EBE6E2] flex flex-col items-center justify-center text-center space-y-3">
               <Loader2 className="w-8 h-8 text-[#E64B24] animate-spin" />
               <p className="text-sm font-medium text-[#414755]">Loading organizer workspace events...</p>
             </div>
-          ) : events.length === 0 ? (
+          ) : error ? null : events.length === 0 ? (
             /* Genuine Empty State */
             <div className="p-12 sm:p-16 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs text-center space-y-5">
               <div className="w-16 h-16 mx-auto rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] flex items-center justify-center text-[#E64B24] shadow-xs">
@@ -260,10 +303,29 @@ export function OrganizerDashboard() {
                 </Button>
               </div>
             </div>
+          ) : filteredEvents.length === 0 ? (
+            /* No results for current filters */
+            <div className="p-12 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs text-center space-y-4">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] flex items-center justify-center text-[#414755]">
+                <Search className="w-7 h-7" />
+              </div>
+              <div className="max-w-md mx-auto space-y-2">
+                <h4 className="text-lg font-bold text-[#091B39]">No Matching Events</h4>
+                <p className="text-sm text-[#414755] leading-relaxed">
+                  No events match your current search or filter. Try adjusting your criteria.
+                </p>
+              </div>
+              <button
+                onClick={() => { setSearchTerm(''); setStatusFilter(''); }}
+                className="px-4 py-2 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs font-bold text-[#091B39] hover:border-[#E64B24]/30 hover:text-[#E64B24] transition-all cursor-pointer"
+              >
+                Clear Filters
+              </button>
+            </div>
           ) : (
             /* Real Event Cards Grid */
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {events.map((event) => {
+              {filteredEvents.map((event) => {
                 const startDateFormatted = new Date(event.startDate).toLocaleDateString(undefined, {
                   month: 'short',
                   day: 'numeric',

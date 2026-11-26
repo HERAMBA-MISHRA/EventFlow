@@ -4,7 +4,7 @@
  * Supports Three-Role Authentication: admin, organizer, participant.
  */
 
-const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || 'http://localhost:5000';
+export const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || 'http://localhost:5000';
 
 // In-memory CSRF token cache (never stored in localStorage or sessionStorage)
 let inMemoryCsrfToken = null;
@@ -66,6 +66,7 @@ export const getCsrfToken = async (forceRefresh = false) => {
  * HttpOnly credentials, and single-retry on CSRF expiration.
  */
 export const request = async (endpoint, options = {}, isRetry = false) => {
+  const { responseType, body: requestBody, ...fetchOptions } = options;
   const url = `${API_BASE}${endpoint}`;
   const method = (options.method || 'GET').toUpperCase();
   const isMutating = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
@@ -75,9 +76,10 @@ export const request = async (endpoint, options = {}, isRetry = false) => {
     ...(options.headers || {}),
   };
 
-  if (options.body && typeof options.body === 'object' && !(options.body instanceof FormData)) {
+  let body = requestBody;
+  if (body && typeof body === 'object' && !(body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
-    options.body = JSON.stringify(options.body);
+    body = JSON.stringify(body);
   }
 
   // State-changing requests require CSRF token
@@ -88,11 +90,13 @@ export const request = async (endpoint, options = {}, isRetry = false) => {
 
   try {
     const res = await fetch(url, {
-      ...options,
+      ...fetchOptions,
       method,
       headers,
+      body,
       credentials: 'include', // Guarantees session cookie transmission
     });
+    if (res.ok && responseType === 'blob') return res.blob();
 
     // Parse JSON response safely
     let data = null;

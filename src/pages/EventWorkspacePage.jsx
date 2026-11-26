@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   Calendar,
@@ -14,19 +14,28 @@ import {
   Plus,
   FileCheck2,
   Award,
-  Share2,
-  Copy,
   Layers,
   Sparkles,
-  Eye,
   Sliders,
-  ExternalLink,
   ShieldAlert,
 } from 'lucide-react';
 import { eventsApi } from '../api/events';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { RegistrationFormEditor } from '../components/events/RegistrationFormEditor';
+import { RegistrationSharing } from '../components/events/RegistrationSharing';
+import { ParticipantSpreadsheet } from '../components/events/ParticipantSpreadsheet';
+import { mandatoryFields, registrationAvailability } from '../../shared/registrationForm.js';
+
+function editableFields(fields) {
+  const stored = fields ?? [];
+  const coreIds = new Set(mandatoryFields.map(({ id }) => id));
+  return [
+    ...mandatoryFields.map((field) => ({ ...stored.find(({ id }) => id === field.id), ...field })),
+    ...stored.filter(({ id }) => !coreIds.has(id)).map((field) => ({ ...field, fixed: false })),
+  ];
+}
 
 export function EventWorkspacePage() {
   const { id } = useParams();
@@ -40,15 +49,14 @@ export function EventWorkspacePage() {
   // Mutation / action states
   const [saving, setSaving] = useState(false);
   const [actionSuccess, setActionSuccess] = useState(null);
+  const [actionError, setActionError] = useState(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
 
   // Form builder state
   const [formFields, setFormFields] = useState([]);
-  const [newFieldLabel, setNewFieldLabel] = useState('');
-  const [newFieldType, setNewFieldType] = useState('text');
-  const [newFieldRequired, setNewFieldRequired] = useState(false);
+  const [formDetails, setFormDetails] = useState({ title: '', description: '', instructions: '' });
+  const [formError, setFormError] = useState(null);
 
   // Rubrics state
   const [rubricCriteria, setRubricCriteria] = useState([]);
@@ -64,6 +72,10 @@ export function EventWorkspacePage() {
     capacity: 100,
   });
 
+  const updateRegistrationSummary = useCallback((registrationCount, hasRegistrations) => {
+    setEvent((current) => (current ? { ...current, registrationCount, hasRegistrations } : current));
+  }, []);
+
   const loadEvent = async () => {
     try {
       setLoading(true);
@@ -71,7 +83,9 @@ export function EventWorkspacePage() {
       const res = await eventsApi.getEventById(id);
       if (res.success && res.event) {
         setEvent(res.event);
-        setFormFields(res.event.formSchema || []);
+        setFormFields(editableFields(res.event.formSchema));
+        setFormDetails({ title: '', description: '', instructions: '', ...res.event.formDetails });
+        setFormError(null);
         setRubricCriteria(res.event.rubric || []);
         setSettingsData({
           title: res.event.title || '',
@@ -96,52 +110,45 @@ export function EventWorkspacePage() {
     try {
       setSaving(true);
       setActionSuccess(null);
+      setActionError(null);
       const res = await eventsApi.updateEvent(id, { status: newStatus });
-      if (res.success && res.event) {
+      if (res?.success && res?.event) {
         setEvent(res.event);
         setActionSuccess(`Event status successfully updated to ${newStatus}.`);
         setTimeout(() => setActionSuccess(null), 4000);
+      } else {
+        throw new Error('Unexpected server response while updating event status.');
       }
     } catch (err) {
-      alert(`Failed to update status: ${err.message}`);
+      setActionError(`Failed to update status: ${err.message || 'Unknown error'}`);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSaveFormSchema = async () => {
+  const handleSaveFormSchema = async (formPublished) => {
     try {
       setSaving(true);
+      setFormError(null);
       setActionSuccess(null);
-      const res = await eventsApi.updateEvent(id, { formSchema: formFields });
-      if (res.success && res.event) {
-        setEvent(res.event);
-        setActionSuccess('Registration form schema saved successfully.');
-        setTimeout(() => setActionSuccess(null), 4000);
+      const formSchema = formFields.map((field) => ({
+        ...field,
+        options: (field.options ?? []).map((option) => option.trim()).filter(Boolean),
+      }));
+      const res = await eventsApi.updateEvent(id, { formSchema, formDetails, formPublished });
+      if (!res?.event) {
+        throw new Error('Unexpected server response while saving the registration form.');
       }
+      setEvent(res.event);
+      setFormFields(editableFields(res.event.formSchema));
+      setFormDetails({ title: '', description: '', instructions: '', ...(res.event.formDetails || {}) });
+      setActionSuccess(formPublished ? 'Registration form published.' : 'Registration form draft saved.');
+      setTimeout(() => setActionSuccess(null), 4000);
     } catch (err) {
-      alert(`Failed to save registration form: ${err.message}`);
+      setFormError(err.message || 'Unable to save the registration form.');
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleAddCustomField = () => {
-    if (!newFieldLabel.trim()) return;
-    const newField = {
-      id: `field_${Date.now()}`,
-      label: newFieldLabel.trim(),
-      type: newFieldType,
-      required: newFieldRequired,
-      fixed: false,
-    };
-    setFormFields([...formFields, newField]);
-    setNewFieldLabel('');
-    setNewFieldRequired(false);
-  };
-
-  const handleRemoveField = (fieldId) => {
-    setFormFields(formFields.filter((f) => f.id !== fieldId));
   };
 
   const handleSaveRubrics = async () => {
@@ -187,7 +194,7 @@ export function EventWorkspacePage() {
         title: settingsData.title.trim(),
         description: settingsData.description.trim(),
         venueOrLink: settingsData.venueOrLink.trim(),
-        capacity: parseInt(settingsData.capacity, 10),
+        capacity: Number(settingsData.capacity),
       });
       if (res.success && res.event) {
         setEvent(res.event);
@@ -215,13 +222,6 @@ export function EventWorkspacePage() {
       alert(`Failed to delete event: ${err.message}`);
       setIsDeleting(false);
     }
-  };
-
-  const handleCopyLink = () => {
-    const url = `${window.location.origin}/register/${event.slug}`;
-    navigator.clipboard.writeText(url);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 3000);
   };
 
   if (loading) {
@@ -280,7 +280,7 @@ export function EventWorkspacePage() {
   return (
     <DashboardLayout
       title={event.title}
-      subtitle={`Lifecycle status: ${event.status.toUpperCase()} • Type: ${event.type}`}
+      subtitle={`Lifecycle status: ${(event.status || 'draft').toUpperCase()} • Type: ${event.type}`}
     >
       <div className="space-y-6">
         {/* Navigation Breadcrumb & Quick Actions */}
@@ -297,7 +297,7 @@ export function EventWorkspacePage() {
             <span className="text-[#091B39] font-bold truncate max-w-xs">{event.title}</span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {/* Status switcher */}
             {event.status === 'draft' && (
               <Button
@@ -337,32 +337,36 @@ export function EventWorkspacePage() {
               </Badge>
             )}
 
-            {/* Share Public Link */}
-            <button
-              onClick={handleCopyLink}
-              className="p-2.5 bg-white border border-[#EBE6E2] hover:border-[#DDD7D1] rounded-xl text-xs font-semibold text-[#091B39] hover:text-[#E64B24] flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
-              title="Copy public registration link"
-            >
-              {copiedLink ? (
-                <>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span className="text-emerald-700">Link Copied!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4" />
-                  <span>Share URL</span>
-                </>
-              )}
-            </button>
+            {['draft', 'published'].includes(event.status) && (
+              <Button variant="ghost" size="sm" disabled={saving}
+                onClick={() => {
+                  if (window.confirm('Cancel this event? A cancelled event cannot be reopened.')) {
+                    handleStatusChange('cancelled');
+                  }
+                }}>
+                Cancel Event
+              </Button>
+            )}
+            {event.status === 'cancelled' && <Badge variant="burgundy" size="md">Event Cancelled</Badge>}
           </div>
         </div>
 
-        {/* Success Alert Banner */}
+        {/* Success & Error Alert Banners */}
         {actionSuccess && (
           <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-3 text-emerald-800 text-sm animate-in fade-in-50 duration-200">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
             <span className="font-semibold">{actionSuccess}</span>
+          </div>
+        )}
+        {actionError && (
+          <div role="alert" className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-center justify-between gap-3 text-rose-800 text-sm">
+            <div className="flex items-center gap-3">
+              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+              <span className="font-semibold">{actionError}</span>
+            </div>
+            <button type="button" onClick={() => setActionError(null)} className="text-xs font-bold underline cursor-pointer">
+              Dismiss
+            </button>
           </div>
         )}
 
@@ -407,7 +411,7 @@ export function EventWorkspacePage() {
                     size="sm"
                     dot={event.status === 'published'}
                   >
-                    {event.status.toUpperCase()}
+                    {event.status === 'published' ? 'PUBLISHED' : (event.status || 'draft').toUpperCase()}
                   </Badge>
                 </div>
 
@@ -424,8 +428,8 @@ export function EventWorkspacePage() {
                     </p>
                   </div>
                   <div>
-                    <span className="font-bold text-[#091B39] block mb-1">Public Slug</span>
-                    <p className="font-mono text-slate-500">/register/{event.slug}</p>
+                    <span className="font-bold text-[#091B39] block mb-1">Registration Form</span>
+                    <p>{event.formPublished ? 'Published' : 'Draft'}</p>
                   </div>
                 </div>
               </div>
@@ -490,160 +494,28 @@ export function EventWorkspacePage() {
           </div>
         )}
 
-        {/* Tab 2: Registration Form Builder */}
         {activeTab === 'forms' && (
-          <div className="bg-white rounded-3xl border border-[#EBE6E2] p-8 shadow-xs space-y-8">
-            <div className="border-b border-[#EBE6E2] pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h3 className="text-xl font-bold text-[#091B39]">Custom Registration Form Schema</h3>
-                <p className="text-xs text-[#414755] mt-1">
-                  Tailor the questions required from participants when they register for this event.
-                </p>
-              </div>
-
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleSaveFormSchema}
-                disabled={saving}
-                icon={CheckCircle2}
-              >
-                {saving ? 'Saving...' : 'Save Form Schema'}
-              </Button>
-            </div>
-
-            {/* Configured Fields List */}
-            <div className="space-y-3">
-              <span className="text-xs font-bold text-[#091B39] uppercase tracking-wider block">
-                Form Fields ({formFields.length})
-              </span>
-
-              {formFields.map((field) => (
-                <div
-                  key={field.id}
-                  className="p-4 bg-[#FCFAF8] border border-[#EBE6E2] rounded-2xl flex items-center justify-between gap-4"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-white border border-[#EBE6E2] flex items-center justify-center text-xs font-bold text-[#091B39] font-mono">
-                      {field.type.slice(0, 3).toUpperCase()}
-                    </div>
-                    <div>
-                      <span className="text-sm font-bold text-[#091B39]">{field.label}</span>
-                      <div className="flex items-center gap-2 mt-0.5 text-xs text-[#414755]">
-                        <span className="capitalize">{field.type}</span>
-                        <span>•</span>
-                        <span>{field.required ? 'Mandatory' : 'Optional'}</span>
-                        {field.fixed && (
-                          <>
-                            <span>•</span>
-                            <span className="text-[#E64B24] font-semibold">Fixed Core Field</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {!field.fixed && (
-                    <button
-                      onClick={() => handleRemoveField(field.id)}
-                      className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
-                      title="Remove field"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* Add Custom Question */}
-            <div className="p-6 bg-white border border-[#EBE6E2] rounded-2xl space-y-4">
-              <h4 className="text-xs font-bold text-[#091B39] uppercase tracking-wider flex items-center gap-2">
-                <Plus className="w-4 h-4 text-[#E64B24]" />
-                Add Custom Field
-              </h4>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2">
-                  <input
-                    type="text"
-                    value={newFieldLabel}
-                    onChange={(e) => setNewFieldLabel(e.target.value)}
-                    placeholder="Field label (e.g. GitHub Profile, T-Shirt Size, Dietary Preference)"
-                    className="w-full px-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-[#E64B24]"
-                  />
-                </div>
-
-                <div>
-                  <select
-                    value={newFieldType}
-                    onChange={(e) => setNewFieldType(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-[#E64B24] cursor-pointer"
-                  >
-                    <option value="text">Single-line Text</option>
-                    <option value="textarea">Multi-line Paragraph</option>
-                    <option value="number">Number</option>
-                    <option value="tel">Phone / Tel</option>
-                    <option value="select">Dropdown Choice</option>
-                    <option value="checkbox">Checkbox Confirmation</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-2">
-                <label className="flex items-center gap-2 text-xs font-semibold text-[#414755] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={newFieldRequired}
-                    onChange={(e) => setNewFieldRequired(e.target.checked)}
-                    className="w-4 h-4 rounded text-[#E64B24] focus:ring-[#E64B24]"
-                  />
-                  <span>Mark this question as mandatory</span>
-                </label>
-
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleAddCustomField}
-                  disabled={!newFieldLabel.trim()}
-                  icon={Plus}
-                >
-                  Insert Field
-                </Button>
-              </div>
-            </div>
-          </div>
+          <>
+            <RegistrationSharing event={event} />
+            <RegistrationFormEditor
+              fields={formFields}
+              setFields={setFormFields}
+              details={formDetails}
+              setDetails={setFormDetails}
+              eventTitle={event.title}
+              protectedFields={event.hasRegistrations ? event.formSchema : []}
+              availability={registrationAvailability(event) || 'Accepting registrations'}
+              published={event.formPublished}
+              closed={['completed', 'cancelled'].includes(event.status)}
+              saving={saving}
+              error={formError}
+              onSave={handleSaveFormSchema}
+            />
+          </>
         )}
 
-        {/* Tab 3: Participants */}
         {activeTab === 'participants' && (
-          <div className="bg-white rounded-3xl border border-[#EBE6E2] p-8 shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EBE6E2] pb-6">
-              <div>
-                <h3 className="text-xl font-bold text-[#091B39]">Attendee Registrations</h3>
-                <p className="text-xs text-[#414755] mt-1">
-                  Real-time list of registered participants and their custom registration responses.
-                </p>
-              </div>
-
-              <Badge variant="navy" size="md">
-                {event.registrationCount || 0} Registered
-              </Badge>
-            </div>
-
-            {/* Authentic Zero State */}
-            <div className="p-12 text-center space-y-4">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] flex items-center justify-center text-[#E64B24]">
-                <Users className="w-7 h-7" />
-              </div>
-              <div className="max-w-md mx-auto space-y-1">
-                <h4 className="text-base font-bold text-[#091B39]">No Attendees Registered Yet</h4>
-                <p className="text-xs text-[#414755] leading-relaxed">
-                  When participants register via your public event registration page, their submitted information, team details, and timestamps will populate this roster in real time.
-                </p>
-              </div>
-            </div>
-          </div>
+          <ParticipantSpreadsheet key={id} event={event} onSummary={updateRegistrationSummary} />
         )}
 
         {/* Tab 4: Judging & Rubrics */}

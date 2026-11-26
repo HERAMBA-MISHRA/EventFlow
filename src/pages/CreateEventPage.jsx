@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Calendar,
@@ -47,6 +47,27 @@ export function CreateEventPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [quota, setQuota] = useState(null);
+  const [quotaError, setQuotaError] = useState(false);
+  const [quotaRequest, setQuotaRequest] = useState(0);
+
+  useEffect(() => {
+    let ignore = false;
+    eventsApi.getEvents()
+      .then(({ quota }) => {
+        if (!ignore) setQuota(quota);
+      })
+      .catch(() => {
+        if (!ignore) setQuotaError(true);
+      });
+    return () => { ignore = true; };
+  }, [quotaRequest]);
+
+  const refreshQuota = () => {
+    setQuota(null);
+    setQuotaError(false);
+    setQuotaRequest((request) => request + 1);
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -93,9 +114,9 @@ export function CreateEventPage() {
       errors.registrationDeadline = 'Registration deadline must be on or before the event start date.';
     }
 
-    const cap = parseInt(formData.capacity, 10);
-    if (isNaN(cap) || cap < 1 || cap > 50000) {
-      errors.capacity = 'Capacity must be between 1 and 50,000.';
+    const cap = Number(formData.capacity);
+    if (!Number.isInteger(cap) || cap < 1 || cap > 50000) {
+      errors.capacity = 'Capacity must be a whole number between 1 and 50,000.';
     }
 
     setFieldErrors(errors);
@@ -104,6 +125,7 @@ export function CreateEventPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting || !quota?.remaining) return;
     setError(null);
 
     if (!validate()) {
@@ -118,7 +140,7 @@ export function CreateEventPage() {
         description: formData.description.trim(),
         locationType: formData.locationType,
         venueOrLink: formData.venueOrLink.trim(),
-        capacity: parseInt(formData.capacity, 10),
+        capacity: Number(formData.capacity),
         startDate: new Date(formData.startDate).toISOString(),
         endDate: new Date(formData.endDate).toISOString(),
         registrationDeadline: new Date(formData.registrationDeadline).toISOString(),
@@ -132,7 +154,8 @@ export function CreateEventPage() {
     } catch (err) {
       console.error('Event creation failed:', err);
       if (err.code === 'EVENT_LIMIT_REACHED') {
-        setError('Event quota limit reached. Organizers are restricted to 5 active events. Please delete an older event to create a new one.');
+        setError('Event quota limit reached. Delete an existing event to free one of your five slots.');
+        refreshQuota();
       } else if (err.errors && Array.isArray(err.errors)) {
         const backendFieldErrors = {};
         err.errors.forEach((e) => {
@@ -190,9 +213,18 @@ export function CreateEventPage() {
                 Event Setup
               </Badge>
               <Badge variant="navy" size="sm">
-                Quota: 1 of 5 slots
+                {quota ? `Quota: ${quota.used} of ${quota.max} slots used` : quotaError ? 'Quota unavailable' : 'Checking quota…'}
               </Badge>
             </div>
+            {quotaError && (
+              <p role="alert" className="mb-2 text-sm text-rose-700">
+                Could not check your event quota.{' '}
+                <button type="button" className="font-semibold underline" onClick={refreshQuota}>Retry</button>
+              </p>
+            )}
+            {quota?.remaining === 0 && (
+              <p className="mb-2 text-sm text-rose-700">Delete an existing event to free a slot.</p>
+            )}
             <h3 className="text-2xl font-bold text-[#091B39]">Event Details & Logistics</h3>
             <p className="text-sm text-[#414755] mt-1">
               Provide the core information for your event. You will be able to customize the registration form and add judging rubrics in the event workspace.
@@ -404,7 +436,7 @@ export function CreateEventPage() {
               type="submit"
               variant="primary"
               size="lg"
-              disabled={submitting}
+              disabled={submitting || !quota?.remaining}
               className="shadow-lg shadow-[#E64B24]/20"
             >
               {submitting ? (

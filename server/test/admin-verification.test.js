@@ -342,26 +342,24 @@ async function runAdminVerificationSuite() {
       });
       const sixthData = await sixthRes.json();
 
-      // Lifecycle transitions: Event 1 -> published, Event 2 -> completed
-      csrf = await orgAClient.fetchCsrf();
-      const pubRes = await orgAClient.apiRequest(`/api/events/${orgAEventIds[0]}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
-        body: JSON.stringify({ status: 'published' }),
-      });
-
-      csrf = await orgAClient.fetchCsrf();
-      const compRes = await orgAClient.apiRequest(`/api/events/${orgAEventIds[1]}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
-        body: JSON.stringify({ status: 'completed' }),
-      });
+      const setStatus = async (eventId, status) => {
+        const token = await orgAClient.fetchCsrf();
+        return orgAClient.apiRequest(`/api/events/${eventId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': token },
+          body: JSON.stringify({ status }),
+        });
+      };
+      const pubRes = await setStatus(orgAEventIds[0], 'published');
+      const secondPubRes = await setStatus(orgAEventIds[1], 'published');
+      const compRes = await setStatus(orgAEventIds[1], 'completed');
 
       if (
         orgAEventIds.length === 5 &&
         sixthRes.status === 409 &&
         sixthData.code === 'EVENT_LIMIT_REACHED' &&
         pubRes.status === 200 &&
+        secondPubRes.status === 200 &&
         compRes.status === 200
       ) {
         console.log('✓ Test 9 & 10 Passed: Event lifecycle transitions and 5-event quota limit verified');
@@ -371,6 +369,7 @@ async function runAdminVerificationSuite() {
           created: orgAEventIds.length,
           sixthStatus: sixthRes.status,
           pubStatus: pubRes.status,
+          secondPubStatus: secondPubRes.status,
           compStatus: compRes.status,
         });
         failed += 2;
@@ -445,6 +444,11 @@ async function runAdminVerificationSuite() {
     // Test 6 & Test 7: Organizer management + Suspended organizer access rejection
     // ------------------------------------------------------------------------
     try {
+      await Organizer.collection.updateOne(
+        { email: orgAEmail },
+        { $unset: { eventCount: '' } }
+      );
+
       // Search & list organizers
       const listRes = await adminClient.apiRequest(`/api/admin/organizers?search=${encodeURIComponent(orgAEmail)}`);
       const listData = await listRes.json();
@@ -508,7 +512,9 @@ async function runAdminVerificationSuite() {
       if (
         listRes.status === 200 &&
         noPasswordLeaked &&
+        foundOrg.eventCount === 5 &&
         detailRes.status === 200 &&
+        detailData.organizer.eventCount === 5 &&
         detailData.events.length === 5 &&
         suspendRes.status === 200 &&
         [401, 403].includes(suspendedMeRes.status) &&
