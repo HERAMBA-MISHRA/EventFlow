@@ -1,8 +1,25 @@
+import { setTimeout as wait } from 'node:timers/promises';
+import nodemailer from 'nodemailer';
+
 const RESEND_API_URL = 'https://api.resend.com/emails';
 const DEFAULT_TIMEOUT_MS = 10_000;
+const GMAIL_SEND_INTERVAL_MS = 3_000;
+const GMAIL_COOLDOWN_MS = 5 * 60_000;
 const EMAIL_ADDRESS_REGEX = /^[^\s@<>()[\]\\,;:\s"]+@[^\s@<>()[\]\\,;:\s"]+\.[^\s@<>()[\]\\,;:\s"]+$/;
 
 let customTransport = null;
+let gmailSends = Promise.resolve();
+let gmailLastSentAt = 0;
+let gmailCooldownUntil = 0;
+
+export function getEmailProviderName() {
+  const name = process.env.EMAIL_PROVIDER?.trim().toLowerCase() || 'resend';
+  return ['gmail', 'resend'].includes(name) ? name : 'unsupported';
+}
+
+export function getEmailQueueDelay() {
+  return getEmailProviderName() === 'gmail' ? Math.max(0, gmailCooldownUntil - Date.now()) : 0;
+}
 
 /**
  * Allows automated tests to inject a deterministic mock email transport.
@@ -19,13 +36,25 @@ export function getEmailProviderStatus() {
   if (customTransport) {
     return { configured: true, provider: 'test-mock', from: process.env.EMAIL_FROM || 'EventFlow <test@eventflow.local>' };
   }
+  const provider = getEmailProviderName();
   const hasKey = Boolean(process.env.RESEND_API_KEY?.trim());
-  const from = process.env.EMAIL_FROM?.trim() || '';
-  const hasFrom = EMAIL_ADDRESS_REGEX.test(extractEmailAddress(stripHeaderBreaks(from)));
+  const from = stripHeaderBreaks(process.env.EMAIL_FROM);
+  const hasFrom = EMAIL_ADDRESS_REGEX.test(extractEmailAddress(from));
+  if (provider === 'gmail') {
+    const config = gmailConfig();
+    return {
+      provider,
+      configured: Boolean(config.options),
+      from: config.sender ? formatSender(config.sender) : null,
+      configurationError: config.error,
+      configurationWarning: config.warning,
+    };
+  }
   return {
-    configured: hasKey && hasFrom,
-    provider: 'resend',
-    from: hasFrom ? stripHeaderBreaks(from) : null,
+    configured: provider === 'resend' && hasKey && hasFrom,
+    provider,
+    from: hasFrom ? from : null,
+    configurationError: provider === 'unsupported' ? 'Set EMAIL_PROVIDER to gmail or resend.' : undefined,
   };
 }
 
@@ -45,8 +74,119 @@ function sanitizeErrorMessage(message = 'Email delivery failed.') {
     .slice(0, 400);
 }
 
+const formatSender = ({ name, address }) => name ? `${name} <${address}>` : address;
+
+function gmailConfig() {
+  const user = process.env.GMAIL_USER?.trim();
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, '');
+  const from = stripHeaderBreaks(process.env.EMAIL_FROM);
+  const nameAndAddress = /^(.*?)\s*<([^<>]+)>$/.exec(from);
+  const address = (nameAndAddress?.[2] || from).trim();
+  const sender = user && EMAIL_ADDRESS_REGEX.test(user) ? { name: nameAndAddress?.[1] || '', address: user } : null;
+  if (!sender || !pass || !EMAIL_ADDRESS_REGEX.test(address)) {
+    return { sender, error: 'Gmail SMTP requires GMAIL_USER, GMAIL_APP_PASSWORD and a valid EMAIL_FROM address.' };
+  }
+  return {
+    sender,
+    warning: address.toLowerCase() === user.toLowerCase() ? undefined
+      : 'Gmail uses the authenticated GMAIL_USER address because EMAIL_FROM has a different address.',
+    options: {
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      auth: { user, pass },
+      tls: { rejectUnauthorized: true },
+      connectionTimeout: DEFAULT_TIMEOUT_MS,
+      greetingTimeout: DEFAULT_TIMEOUT_MS,
+      socketTimeout: 20_000,
+      dnsTimeout: DEFAULT_TIMEOUT_MS,
+      disableFileAccess: true,
+      disableUrlAccess: true,
+    },
+  };
+}
+
+function gmailFailure(error) {
+  const { code, responseCode, timeoutType } = error || {};
+  if ((responseCode >= 400 && responseCode < 500) ||
+      (responseCode >= 500 && responseCode < 600 &&
+        /(?:sending limit|quota exceeded|rate limit|too many (?:messages|emails))/i.test(error?.response || ''))) {
+    return { ok: false, retryable: true, code: 'GMAIL_THROTTLED', error: 'Gmail temporarily rejected the send or reached a sending limit. Wait before retrying.' };
+  }
+  if (code === 'EAUTH' || code === 'ENOAUTH' || responseCode === 535 || responseCode === 534) {
+    return { ok: false, retryable: false, code: 'GMAIL_AUTH_FAILED', error: 'Gmail rejected authentication. Check GMAIL_USER, the App Password and Google two-step verification.' };
+  }
+  if (responseCode >= 500 && responseCode < 600) {
+    return { ok: false, retryable: false, code: 'GMAIL_REJECTED', error: 'Gmail rejected the message. Check the sender, recipient and message policy before retrying.' };
+  }
+  const beforeSmtp = ['EDNS', 'ETLS', 'EREQUIRETLS'].includes(code) ||
+    ['CONNECT_TIMEOUT', 'GREETING_TIMEOUT', 'UPGRADE_TIMEOUT'].includes(timeoutType);
+  const message = code === 'ETIMEDOUT' ? 'Gmail SMTP timed out.' : 'Gmail SMTP connection or send failed.';
+  const uncertain = !beforeSmtp;
+  return {
+    ok: false, uncertain, retryable: !uncertain,
+    code: code === 'ETIMEDOUT' ? 'GMAIL_TIMEOUT' : 'GMAIL_CONNECTION_ERROR',
+    error: uncertain ? `${message} Acceptance is unknown. Review before sending a new message.` : message,
+  };
+}
+
+export async function verifyGmailConnection() {
+  const config = gmailConfig();
+  if (!config.options) return { ok: false, code: 'PROVIDER_NOT_CONFIGURED', error: config.error };
+  try {
+    await nodemailer.createTransport(config.options).verify();
+    return { ok: true };
+  } catch (error) {
+    const failure = gmailFailure(error);
+    return { ok: false, code: failure.code };
+  }
+}
+
+function sendWithGmail(payload) {
+  const config = gmailConfig();
+  if (!config.options) return { ok: false, retryable: false, code: 'PROVIDER_NOT_CONFIGURED', error: config.error };
+  const attachments = payload.attachments?.map((attachment) => {
+    const { filename, content, contentType } = attachment || {};
+    if (!filename || (!Buffer.isBuffer(content) && typeof content !== 'string')) return null;
+    return { filename, content, contentType, ...(typeof content === 'string' ? { encoding: 'base64' } : {}) };
+  });
+  if (attachments?.includes(null)) {
+    return { ok: false, retryable: false, code: 'INVALID_ATTACHMENT', error: 'Provide attachment content as a Buffer or a base64 string.' };
+  }
+  const send = gmailSends.then(async () => {
+    if (getEmailQueueDelay()) {
+      return { ok: false, retryable: true, code: 'GMAIL_THROTTLED', error: 'Gmail is in a sending cooldown. Wait before retrying.' };
+    }
+    const delay = gmailLastSentAt + GMAIL_SEND_INTERVAL_MS - Date.now();
+    if (delay > 0) await wait(delay);
+    try {
+      const info = await nodemailer.createTransport(config.options).sendMail({
+        from: config.sender,
+        to: payload.to[0],
+        subject: payload.subject,
+        html: payload.html,
+        text: payload.text,
+        replyTo: payload.reply_to && extractEmailAddress(payload.reply_to),
+        attachments,
+      });
+      if (info?.accepted?.length === 1 && String(info.accepted[0]).toLowerCase() === payload.to[0] && info.messageId) {
+        return { ok: true, messageId: info.messageId };
+      }
+      return { ok: false, retryable: false, uncertain: true, code: 'GMAIL_UNCERTAIN', error: 'Gmail returned no clear acceptance. Review before sending a new message.' };
+    } catch (error) {
+      const failure = gmailFailure(error);
+      if (failure.code === 'GMAIL_THROTTLED') gmailCooldownUntil = Date.now() + GMAIL_COOLDOWN_MS;
+      return failure;
+    } finally {
+      gmailLastSentAt = Date.now();
+    }
+  });
+  gmailSends = send.catch(() => {});
+  return send;
+}
+
 /**
- * Sends a single transactional/campaign email via Resend (or injected test transport).
+ * Sends a single transactional/campaign email via the active provider.
  * Structured to support future attachments (e.g. certificates).
  */
 export async function sendEmail({ to, subject, html, text, replyTo, attachments, idempotencyKey }) {
@@ -82,6 +222,7 @@ export async function sendEmail({ to, subject, html, text, replyTo, attachments,
       return {
         ok: false,
         retryable: Boolean(result?.retryable),
+        uncertain: Boolean(result?.uncertain),
         code: result?.code || 'PROVIDER_ERROR',
         error: sanitizeErrorMessage(result?.error || 'Mock provider rejected the email.'),
       };
@@ -95,6 +236,11 @@ export async function sendEmail({ to, subject, html, text, replyTo, attachments,
     }
   }
 
+  const provider = getEmailProviderName();
+  if (provider === 'gmail') return sendWithGmail(payload);
+  if (provider !== 'resend') {
+    return { ok: false, retryable: false, code: 'PROVIDER_NOT_CONFIGURED', error: 'Set EMAIL_PROVIDER to gmail or resend.' };
+  }
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey || !EMAIL_ADDRESS_REGEX.test(extractEmailAddress(from))) {
     return {

@@ -25,6 +25,7 @@ import {
 import { getEmailProviderStatus, sendEmail } from '../services/emailProvider.js';
 import {
   ensureDefaultTemplates,
+  isEmailRetryHeld,
   kickEmailQueue,
   retryFailedCampaignDeliveries,
 } from '../services/emailQueue.js';
@@ -327,7 +328,8 @@ router.post('/test', doubleCsrfProtection, sendLimiter, validateBody(testEmailSc
     });
 
     if (!result.ok) {
-      return res.status(result.code === 'PROVIDER_NOT_CONFIGURED' ? 503 : 502).json({
+      const status = { PROVIDER_NOT_CONFIGURED: 503, GMAIL_THROTTLED: 429 }[result.code] || 502;
+      return res.status(status).json({
         success: false,
         code: result.code || 'TEST_EMAIL_FAILED',
         message: result.error || 'Failed to send test email.',
@@ -481,7 +483,14 @@ router.get('/campaigns/:campaignId', async (req, res, next) => {
       .sort({ createdAt: 1 })
       .lean();
 
-    res.json({ success: true, campaign, deliveries });
+    res.json({
+      success: true,
+      campaign,
+      deliveries: deliveries.map((delivery) => ({
+        ...delivery,
+        needsReview: delivery.status === 'failed' && isEmailRetryHeld(delivery),
+      })),
+    });
   } catch (error) {
     next(error);
   }

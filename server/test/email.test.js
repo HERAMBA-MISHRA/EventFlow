@@ -3,12 +3,16 @@ import { after, before, test } from 'node:test';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
+import nodemailer from 'nodemailer';
 
 dotenv.config({ quiet: true });
 process.env.NODE_ENV = 'test';
 process.env.MONGODB_DB_NAME = 'eventflow_automated_test';
 process.env.TEST_SKIP_RATE_LIMIT = 'true';
 process.env.RESEND_API_KEY = '';
+process.env.EMAIL_PROVIDER = '';
+process.env.GMAIL_USER = '';
+process.env.GMAIL_APP_PASSWORD = '';
 process.env.EMAIL_FROM = '';
 
 const { default: Event } = await import('../models/Event.js');
@@ -24,7 +28,9 @@ const { default: eventsRouter } = await import('../routes/events.js');
 const { default: publicRouter } = await import('../routes/publicRegistration.js');
 const { handleCsrfError } = await import('../middleware/csrf.js');
 const { errorHandler } = await import('../middleware/security.js');
-const { sendEmail, setEmailTransport, resetEmailTransport } = await import('../services/emailProvider.js');
+const {
+  getEmailProviderStatus, sendEmail, setEmailTransport, resetEmailTransport, verifyGmailConnection,
+} = await import('../services/emailProvider.js');
 const { recoverInterruptedEmailJobs, sendRegistrationConfirmationEmail } = await import('../services/emailQueue.js');
 
 const runId = Date.now();
@@ -418,6 +424,7 @@ test('recipient picker includes the full active roster and rejects a stale revie
 
 test('Resend adapter requires a message ID and handles rate limits, timeouts, and redacted errors', async (t) => {
   resetEmailTransport();
+  assert.equal(getEmailProviderStatus().provider, 'resend');
   const apiKey = 're_synthetic_test_only';
   process.env.RESEND_API_KEY = apiKey;
   process.env.EMAIL_FROM = 'EventFlow <sender@example.com>';
@@ -452,4 +459,156 @@ test('Resend adapter requires a message ID and handles rate limits, timeouts, an
     process.env.RESEND_API_KEY = '';
     process.env.EMAIL_FROM = '';
   }
+});
+
+function mockGmail(t, sendMail) {
+  resetEmailTransport();
+  process.env.EMAIL_PROVIDER = 'gmail';
+  process.env.GMAIL_USER = 'gmail-sender@example.com';
+  process.env.GMAIL_APP_PASSWORD = 'test smtp password';
+  process.env.EMAIL_FROM = 'EventFlow <different-sender@example.com>';
+  process.env.EMAIL_REPLY_TO = 'reply@example.com';
+  t.after(() => {
+    for (const name of ['EMAIL_PROVIDER', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'EMAIL_FROM', 'EMAIL_REPLY_TO']) {
+      process.env[name] = '';
+    }
+  });
+  const verify = t.mock.fn(async () => true);
+  const send = t.mock.fn(sendMail);
+  const createTransport = t.mock.method(nodemailer, 'createTransport', () => ({ verify, sendMail: send }));
+  return { createTransport, verify, send };
+}
+
+test('Gmail selection exposes only public config, verifies SMTP and sends a single accepted message with a PDF', async (t) => {
+  const transport = mockGmail(t, async (message) => ({ accepted: [message.to], messageId: '<gmail-test>' }));
+  const payload = {
+    to: 'recipient@example.com', subject: 'Hello\r\nParticipant', text: 'Hello Participant',
+    html: '<p>Hello Participant</p>',
+    attachments: [{ filename: 'certificate.pdf', content: Buffer.from('%PDF'), contentType: 'application/pdf' }],
+  };
+  process.env.GMAIL_APP_PASSWORD = '';
+  const missing = getEmailProviderStatus();
+  assert.equal(missing.provider, 'gmail');
+  assert.equal(missing.configured, false);
+  assert.match(missing.configurationError, /GMAIL_APP_PASSWORD/);
+  assert.equal((await sendEmail(payload)).code, 'PROVIDER_NOT_CONFIGURED');
+  assert.equal(transport.createTransport.mock.callCount(), 0);
+
+  process.env.GMAIL_APP_PASSWORD = 'test smtp password';
+  const configured = getEmailProviderStatus();
+  assert.equal(configured.configured, true);
+  assert.equal(configured.from, 'EventFlow <gmail-sender@example.com>');
+  assert.match(configured.configurationWarning, /different address/);
+  assert.ok(!JSON.stringify(configured).includes('test smtp password'));
+  assert.deepEqual(await verifyGmailConnection(), { ok: true });
+  assert.equal(transport.verify.mock.callCount(), 1);
+  assert.equal(transport.send.mock.callCount(), 0);
+  const [options] = transport.createTransport.mock.calls[0].arguments;
+  assert.equal(options.host, 'smtp.gmail.com');
+  assert.equal(options.port, 465);
+  assert.equal(options.secure, true);
+  assert.equal(options.tls.rejectUnauthorized, true);
+  assert.equal(options.auth.user, 'gmail-sender@example.com');
+  assert.equal(options.auth.pass, 'testsmtppassword');
+  assert.ok(options.connectionTimeout > 0 && options.socketTimeout > 0);
+
+  assert.deepEqual(await sendEmail(payload), { ok: true, messageId: '<gmail-test>' });
+  const [message] = transport.send.mock.calls[0].arguments;
+  assert.equal(message.to, 'recipient@example.com');
+  assert.equal(message.from.address, 'gmail-sender@example.com');
+  assert.equal(message.subject, 'Hello Participant');
+  assert.equal(message.text, payload.text);
+  assert.equal(message.html, payload.html);
+  assert.equal(message.replyTo, 'reply@example.com');
+  assert.deepEqual(message.attachments[0].content, Buffer.from('%PDF'));
+});
+
+test('Gmail selected campaign retries only definite failures and never resends accepted recipients', async (t) => {
+  let rejectBob = true;
+  const transport = mockGmail(t, async (message) => {
+    if (rejectBob && message.to.startsWith('bob-')) {
+      throw Object.assign(new Error('test smtp password in raw error'), { code: 'EAUTH', responseCode: 535 });
+    }
+    return { accepted: [message.to], messageId: '<accepted-campaign>' };
+  });
+  const recipients = await Registration.find({
+    eventId: eventDoc._id, email: { $in: [`alice-${runId}@example.com`, `bob-${runId}@example.com`] },
+  }).select('_id').lean();
+  assert.equal(recipients.length, 2);
+  const path = `/api/events/${eventDoc._id}/emails/campaigns`;
+  const submitted = await owner.api(path, 'POST', {
+    name: 'Gmail selection', subject: 'Hi {{participantName}}', body: 'Your event is {{eventName}}.',
+    recipientFilter: { scope: 'selected', registrationIds: recipients.map(({ _id }) => String(_id)) },
+  }, true);
+  assert.equal(submitted.status, 201);
+  const { campaign } = await submitted.json();
+  const first = await waitForCampaign(eventDoc._id, campaign._id, 15_000);
+  assert.equal(first.campaign.acceptedCount, 1);
+  const bob = first.deliveries.find(({ recipientEmail }) => recipientEmail.startsWith('bob-'));
+  assert.equal(bob.provider, 'gmail');
+  assert.equal(bob.status, 'failed');
+  assert.equal(bob.needsReview, false);
+  assert.match(bob.lastError, /Gmail rejected authentication/);
+  assert.ok(!bob.lastError.includes('test smtp password'));
+  assert.equal(transport.send.mock.callCount(), 2);
+
+  rejectBob = false;
+  const response = await owner.api(`${path}/${campaign._id}/retry`, 'POST', undefined, true);
+  assert.equal((await response.json()).retriedCount, 1);
+  const completed = await waitForCampaign(eventDoc._id, campaign._id, 15_000);
+  assert.deepEqual(completed.deliveries.map(({ status }) => status), ['provider_accepted', 'provider_accepted']);
+  assert.equal(transport.send.mock.callCount(), 3);
+  assert.match(transport.send.mock.calls[2].arguments[0].subject, /Bob Resilient/);
+});
+
+test('Gmail timeout preserves registration and holds unknown or interrupted sends across provider switches', async (t) => {
+  const transport = mockGmail(t, async () => {
+    throw Object.assign(new Error('simulated SMTP socket timeout'), { code: 'ETIMEDOUT', timeoutType: 'SOCKET_TIMEOUT' });
+  });
+  const path = `/api/events/${eventDoc._id}/emails`;
+  const setting = await owner.api(`${path}/settings`, 'PATCH', { autoConfirmEmail: true }, true);
+  assert.equal(setting.status, 200);
+  const email = `gmail-timeout-${runId}@example.com`;
+  const registration = await guest.api(`/api/register/${eventDoc.slug}`, 'POST', {
+    answers: { fullName: 'Gmail Timeout', email },
+  });
+  assert.equal(registration.status, 201);
+  assert.equal(registration.headers.get('X-Confirmation-Email-Status'), 'failed');
+  assert.ok(await Registration.exists({ email, eventId: eventDoc._id }));
+  const timedOut = await EmailDelivery.findOne({ eventId: eventDoc._id, recipientEmail: email }).lean();
+  assert.equal(timedOut.provider, 'gmail');
+  assert.ok(timedOut.uncertainSince);
+  assert.match(timedOut.lastError, /timed out/);
+
+  const interrupted = await EmailDelivery.create({
+    campaignId: timedOut.campaignId, eventId: eventDoc._id, recipientEmail: 'interrupted-gmail@example.com',
+    provider: 'gmail', status: 'processing', attemptCount: 1,
+    processingStartedAt: new Date(Date.now() - 6 * 60 * 1000),
+  });
+  await recoverInterruptedEmailJobs();
+  const campaignPath = `${path}/campaigns/${timedOut.campaignId}`;
+  const { deliveries } = await (await owner.api(campaignPath)).json();
+  assert.equal(deliveries.length, 2);
+  assert.ok(deliveries.every(({ status, needsReview }) => status === 'failed' && needsReview));
+  assert.equal(+(await EmailDelivery.findById(interrupted._id)).uncertainSince, +interrupted.processingStartedAt);
+  for (const provider of ['gmail', 'resend']) {
+    process.env.EMAIL_PROVIDER = provider;
+    const retry = await owner.api(`${campaignPath}/retry`, 'POST', undefined, true);
+    assert.equal((await retry.json()).retriedCount, 0);
+  }
+  assert.equal(transport.send.mock.callCount(), 1);
+  assert.equal(await EmailDelivery.countDocuments({ campaignId: timedOut.campaignId, status: 'failed' }), 2);
+});
+
+test('Gmail throttling pauses further SMTP submissions', async (t) => {
+  const transport = mockGmail(t, async () => {
+    throw Object.assign(new Error('simulated SMTP rate limit'), { code: 'EMESSAGE', responseCode: 421 });
+  });
+  const payload = { to: 'recipient@example.com', subject: 'Test', text: 'Body' };
+  const rejected = await sendEmail(payload);
+  assert.equal(rejected.code, 'GMAIL_THROTTLED');
+  assert.equal(rejected.retryable, true);
+  assert.ok(!rejected.uncertain);
+  assert.equal((await sendEmail(payload)).code, 'GMAIL_THROTTLED');
+  assert.equal(transport.send.mock.callCount(), 1);
 });

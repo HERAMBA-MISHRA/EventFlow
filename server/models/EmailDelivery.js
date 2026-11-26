@@ -60,6 +60,11 @@ const emailDeliverySchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    provider: {
+      type: String,
+      enum: ['gmail', 'resend'],
+      default: null,
+    },
     providerMessageId: {
       type: String,
       default: null,

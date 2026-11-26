@@ -10,7 +10,7 @@ import {
   buildPlaceholderValues,
   renderEmailContent,
 } from '../../shared/emailTemplates.js';
-import { sendEmail } from './emailProvider.js';
+import { getEmailProviderName, getEmailQueueDelay, sendEmail } from './emailProvider.js';
 
 const CONCURRENCY_LIMIT = 3;
 const MAX_ATTEMPTS = 5;
@@ -23,6 +23,16 @@ let queueRunning = false;
 let queueReschedule = false;
 let activeClaims = 0;
 let queueWaitingForSlot = false;
+let queueWakeTimer;
+const queueConcurrency = () => getEmailProviderName() === 'gmail' ? 1 : CONCURRENCY_LIMIT;
+
+export function isEmailRetryHeld(delivery) {
+  return Boolean(delivery.uncertainSince) && (
+    getEmailProviderName() !== 'resend' ||
+    delivery.provider === 'gmail' ||
+    delivery.uncertainSince <= uncertaintyCutoff()
+  );
+}
 
 export async function ensureDefaultTemplates(eventId) {
   if (!await Event.exists({ _id: eventId, emailTemplatesInitialized: true })) {
@@ -123,8 +133,8 @@ async function deliverClaimedRecord(delivery) {
   });
   let outcome;
   try {
-    if (delivery.uncertainSince && delivery.uncertainSince <= uncertaintyCutoff()) {
-      await finish({ status: 'failed', lastError: 'Provider acceptance is unknown and its safe retry window expired.' });
+    if (isEmailRetryHeld(delivery)) {
+      await finish({ status: 'failed', lastError: 'Provider acceptance is unknown. This message is held for review.' });
       return { status: 'failed' };
     }
     const [campaign, event, registration] = await Promise.all([
@@ -170,7 +180,7 @@ async function deliverClaimedRecord(delivery) {
         sentAt: new Date(),
       });
     } else {
-      outcome = { status: 'failed', error: result.error };
+      outcome = { status: 'failed', error: result.error, uncertain: result.uncertain };
       await finish({
         status: outcome.status,
         lastError: result.error,
@@ -184,6 +194,11 @@ async function deliverClaimedRecord(delivery) {
       console.error('[EmailQueue] Could not persist provider acceptance.');
       return outcome;
     }
+    if (outcome?.uncertain) {
+      // Leave the attempt in processing so restart recovery preserves the uncertainty.
+      console.error('[EmailQueue] Could not persist an uncertain provider result.');
+      return outcome;
+    }
     await finish({ status: 'failed', lastError: 'Unexpected email processing error.' }).catch(() => {});
     return { status: 'failed', error: 'Unexpected email processing error.' };
   } finally {
@@ -194,19 +209,32 @@ async function deliverClaimedRecord(delivery) {
 }
 
 async function claimNextPendingDelivery(deliveryId) {
+  const provider = getEmailProviderName();
   return EmailDelivery.findOneAndUpdate(
     {
       ...(deliveryId ? { _id: deliveryId } : {}),
       status: 'pending',
       attemptCount: { $lt: MAX_ATTEMPTS },
     },
-    { $set: { status: 'processing', processingStartedAt: new Date() }, $inc: { attemptCount: 1 } },
-    { sort: { createdAt: 1 }, returnDocument: 'after' }
+    [{
+      $set: {
+        status: 'processing',
+        processingStartedAt: new Date(),
+        attemptCount: { $add: [{ $ifNull: ['$attemptCount', 0] }, 1] },
+        // Preserve the previous provider while retrying an uncertain attempt.
+        provider: { $cond: [{ $ifNull: ['$uncertainSince', false] }, '$provider', provider === 'unsupported' ? null : provider] },
+      },
+    }],
+    { sort: { createdAt: 1 }, returnDocument: 'after', updatePipeline: true }
   ).lean();
 }
 
 async function processPendingDelivery(deliveryId) {
-  if (activeClaims >= CONCURRENCY_LIMIT) {
+  if (getEmailQueueDelay()) {
+    kickEmailQueue();
+    return null;
+  }
+  if (activeClaims >= queueConcurrency()) {
     queueWaitingForSlot = true;
     return null;
   }
@@ -230,6 +258,14 @@ async function workerLoop() {
 }
 
 export function kickEmailQueue() {
+  const delay = getEmailQueueDelay();
+  if (delay) {
+    queueWakeTimer ??= setTimeout(() => {
+      queueWakeTimer = undefined;
+      kickEmailQueue();
+    }, delay).unref();
+    return;
+  }
   if (queueRunning) {
     queueReschedule = true;
     return;
@@ -239,7 +275,7 @@ export function kickEmailQueue() {
     try {
       do {
         queueReschedule = false;
-        const workers = Array.from({ length: CONCURRENCY_LIMIT }, () => workerLoop());
+        const workers = Array.from({ length: queueConcurrency() }, () => workerLoop());
         const results = await Promise.allSettled(workers);
         if (results.some((result) => result.status === 'rejected')) {
           console.error('[EmailQueue] A worker could not claim a delivery.');
@@ -272,7 +308,13 @@ export async function recoverInterruptedEmailJobs() {
         [{
           $set: {
             status: 'failed',
-            lastError: 'Delivery interrupted before provider confirmation; use Retry Failed if needed.',
+            lastError: {
+              $cond: [
+                { $eq: ['$provider', 'gmail'] },
+                'Gmail acceptance is unknown after an interruption. Review before sending a new message.',
+                'Delivery interrupted before provider confirmation.',
+              ],
+            },
             uncertainSince: { $ifNull: ['$uncertainSince', '$processingStartedAt'] },
             processingStartedAt: null,
           },
@@ -303,10 +345,14 @@ export async function recoverInterruptedEmailJobs() {
 }
 
 export async function retryFailedCampaignDeliveries(campaignId, eventId) {
+  const safelyRetryable = [{ uncertainSince: null }];
+  if (getEmailProviderName() === 'resend') {
+    safelyRetryable.push({ provider: { $ne: 'gmail' }, uncertainSince: { $gt: uncertaintyCutoff() } });
+  }
   const result = await EmailDelivery.updateMany(
     {
       campaignId, eventId, status: 'failed', attemptCount: { $lt: MAX_ATTEMPTS },
-      $or: [{ uncertainSince: null }, { uncertainSince: { $gt: uncertaintyCutoff() } }],
+      $or: safelyRetryable,
     },
     { $set: { status: 'pending', processingStartedAt: null } }
   );

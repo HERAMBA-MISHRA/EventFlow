@@ -12,6 +12,8 @@ process.env.NODE_ENV = 'test';
 process.env.MONGODB_DB_NAME = 'eventflow_automated_test';
 process.env.TEST_SKIP_RATE_LIMIT = 'true';
 process.env.RESEND_API_KEY = '';
+process.env.EMAIL_PROVIDER = 'resend';
+process.env.GMAIL_APP_PASSWORD = '';
 process.env.EMAIL_FROM = '';
 
 const { default: Event } = await import('../models/Event.js');

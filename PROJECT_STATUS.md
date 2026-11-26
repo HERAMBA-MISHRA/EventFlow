@@ -4,7 +4,7 @@
 **Tagline**: Plan. Conduct. Evaluate. Certify.  
 **Tech Stack**: React 19, Vite 8, Tailwind CSS v4, React Router v7, GSAP + ScrollTrigger, Node.js, Express 5, Mongoose 9, MongoDB Atlas, Argon2id, Zod, express-session, connect-mongo, csrf-csrf  
 **Repository Branch**: `main`  
-**Development Stage**: Block 4 (Email Automation and Communication) implemented and verified locally. Live Resend sending awaits configuration and verification. Judging, Rankings, and Certificates await approval.
+**Development Stage**: Block 4 (Email Automation and Communication) supports Gmail SMTP and Resend. Automated verification passed. Gmail rejected live SMTP authentication with the configured App Password. Judging, Rankings, and Certificates await approval.
 
 **Guiding Principle**: Real functionality over fake displays. Every operational UI element connects directly to verified backend logic and persistent MongoDB data.
 
@@ -242,7 +242,7 @@ src/
 - **Campaigns.** Event ownership and CSRF protect mutation routes. Test send targets the authenticated organizer's account address. The server resolves active campaign recipients and checks the reviewed count before queuing. Each email has a single recipient. Campaign and delivery creation commit together. The workspace exposes settings, templates, preview, test send, campaign review, progress, recipient status, and retry.
 - **Queue.** Up to three deliveries run concurrently per server process. Signup confirmation can remain pending when those slots are occupied. Startup and periodic recovery resume pending jobs and flag stale in-flight sends for review. Manual retry uses the same per-delivery key, skips accepted deliveries, and caps attempts at five. Uncertain attempts stop being eligible for retry after 23 hours, within Resend's 24-hour idempotency window. [Resend idempotency documentation](https://resend.com/docs/dashboard/emails/idempotency-keys)
 
-### Verification
+### Block 4 baseline before Gmail
 
 The initial full run reported one failure in `registration.test.js` at the guest receipt key assertion. The handoff implementation unconditionally added `confirmationEmailStatus` to the receipt JSON. The guest still received HTTP 201. The response-header fix preserves the original assertion, and the email tests verify the outcome through that header.
 
@@ -256,7 +256,7 @@ The initial full run reported one failure in `registration.test.js` at the guest
 
 The database suites used a disposable loopback MongoDB replica set. Email tests used a mock transport or mocked Resend HTTP responses. Live provider acceptance, inbox arrival, and bounce reporting were unverified.
 
-### Configure live sending
+### Configure Resend
 
 1. Add a domain you control in Resend, apply its DNS records, and wait for verification. Create a sending API key scoped to that domain. [Verified domains](https://resend.com/docs/dashboard/domains/introduction) · [Resend API keys](https://resend.com/docs/dashboard/api-keys/introduction)
 2. Set `RESEND_API_KEY` and `EMAIL_FROM` in the backend `.env` or deployment secret store. Set `EMAIL_FROM` to an address on the verified domain, for example `EventFlow <noreply@example.com>`. Set optional `EMAIL_REPLY_TO` to a monitored mailbox. Restart the backend.
@@ -271,3 +271,24 @@ The database suites used a disposable loopback MongoDB replica set. Email tests 
 5. Sign in as another organizer and verify that the event and email endpoints deny access.
 
 Live verification requires a Resend sending key, verified sender domain, and controlled mailbox. Automatic confirmations are queued after the registration transaction, so a process interruption between registration commit and email job creation can leave a valid registration without an email job.
+
+### Gmail SMTP integration
+
+- `EMAIL_PROVIDER=gmail` selects Nodemailer with authenticated TLS on `smtp.gmail.com:465`. The service sends one recipient per message, supports plain text, rendered HTML, reply-to, and inline PDF attachment content, and records the SMTP message identifier as **Provider Accepted**. `EMAIL_PROVIDER=resend` or an omitted setting selects the existing Resend adapter.
+- Gmail sends run one at a time per server process with at least three seconds between submissions. A throttle response pauses new Gmail submissions for five minutes. Gmail account quotas still apply. [Gmail sending limits](https://support.google.com/mail/answer/22839)
+- Queue attempts persist their provider. Interrupted or ambiguous Gmail sends stay in history as **Needs Review** and are excluded from retries, including after switching to Resend. Definite failures can be retried within the existing five-attempt limit. Accepted messages stay out of retries. For Resend, uncertain retries retain the existing time window and stable idempotency keys.
+- Gmail mode uses the authenticated `GMAIL_USER` address and keeps the display name from `EMAIL_FROM`. The current local sender addresses differ, so the workspace displays the official authenticated address and a configuration warning. The local `.env` is ignored and untracked.
+
+**Files changed.** `package.json`, `package-lock.json`, `.env.example`, `server/services/emailProvider.js`, `server/services/emailQueue.js`, `server/models/EmailDelivery.js`, `server/routes/emails.js`, `server/test/email.test.js`, `server/test/registration.test.js`, `src/components/events/EmailWorkspace.jsx`, and this status file. The repository has no judge invitation sender to migrate.
+
+| Verification | Result |
+|---|---|
+| Live SMTP connection and authentication | Reached Gmail over TLS. Gmail rejected authentication with the configured App Password. Nodemailer's `verify()` submitted no email. |
+| `npm.cmd test` | 113 passed, 0 failed against a disposable replica set. |
+| `npm.cmd run test:emails` | 14 passed, 0 failed, included in the full total. SMTP and Resend responses were mocked. |
+| `npm.cmd run build` | Passed with Vite's main bundle size warning. |
+| Headless Chromium smoke | Passed with mocked SMTP. Verified the Gmail provider badge, effective sender, sender mismatch warning, and sanitized authentication error from **Send Test**. |
+
+**Manual Gmail test.** Confirm two-step verification and generate a fresh App Password for the official account. In the backend environment set `EMAIL_PROVIDER=gmail`, `GMAIL_USER=eventflow21@gmail.com`, `GMAIL_APP_PASSWORD`, and `EMAIL_FROM="EventFlow <eventflow21@gmail.com>"`. Set `EMAIL_REPLY_TO` if replies should go to a separate monitored address. Restart the backend, open an event's **Emails** tab, confirm the active provider and sender, and use **Send Test** from an organizer account whose mailbox you control. Check the inbox and spam folder separately from the acceptance message. Then test a disposable public registration and a selected-recipient campaign. [Google App Password setup](https://support.google.com/accounts/answer/185833)
+
+**Remaining limitations.** Live sending and inbox receipt require successful SMTP authentication with a valid App Password. The SMTP result cannot establish inbox delivery or track bounces. Pacing and cooldowns apply per server process.

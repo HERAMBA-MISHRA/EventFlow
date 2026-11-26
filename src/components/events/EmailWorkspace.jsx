@@ -86,6 +86,8 @@ export function EmailWorkspace({ event }) {
   const [activeCampaignId, setActiveCampaignId] = useState(null);
   const [campaignDetail, setCampaignDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const provider = overview?.provider;
+  const providerLabel = { gmail: 'Gmail SMTP', resend: 'Resend', 'test-mock': 'Test provider' }[provider?.provider] || 'Email provider';
 
   const flashSuccess = (msg) => {
     setSuccessMsg(msg);
@@ -379,18 +381,23 @@ export function EmailWorkspace({ event }) {
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-xl font-bold text-[#091B39]">Event Email Communication</h3>
-              <Badge variant={overview?.provider?.configured ? 'success' : 'gold'} size="sm">
-                {overview?.provider?.configured
-                  ? `Provider Ready (${overview.provider.provider})`
-                  : 'Provider Not Configured'}
-              </Badge>
+              {provider && (
+                <Badge variant={provider.configured ? 'success' : 'gold'} size="sm">
+                  {providerLabel} · {provider.configured ? 'Configured' : 'Provider Not Configured'}
+                </Badge>
+              )}
             </div>
             <p className="text-xs text-[#414755]">
               Manage reusable templates, automatic registration confirmations, and tracked participant campaigns.
             </p>
-            {!overview?.provider?.configured && (
+            {provider?.from && <p className="mt-1 text-xs text-[#414755]">Sender {provider.from}</p>}
+            {provider?.configurationWarning && (
+              <p className="rounded-xl bg-amber-50 px-3 py-2 mt-2 text-xs text-amber-800">{provider.configurationWarning}</p>
+            )}
+            {provider && !provider.configured && (
               <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mt-2">
-                Set <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> in the backend <code>.env</code> to deliver live emails. Attempts without configuration are recorded as failed.
+                {provider.configurationError || 'Set RESEND_API_KEY and EMAIL_FROM in the backend environment.'}
+                {' '}Attempts without configuration are recorded as failed.
               </p>
             )}
           </div>
@@ -1016,8 +1023,8 @@ export function EmailWorkspace({ event }) {
                           <td className="px-4 py-3 font-medium text-[#091B39]">{row.recipientName || '—'}</td>
                           <td className="px-4 py-3 text-[#414755]">{row.recipientEmail}</td>
                           <td className="px-4 py-3">
-                            <Badge variant={statusBadgeVariant[row.status] || 'gray'} size="sm">
-                              {statusLabel[row.status] || row.status}
+                            <Badge variant={row.needsReview ? 'gold' : statusBadgeVariant[row.status] || 'gray'} size="sm">
+                              {row.needsReview ? 'Needs Review' : statusLabel[row.status] || row.status}
                             </Badge>
                           </td>
                           <td className="px-4 py-3 font-mono">{row.attemptCount}</td>
