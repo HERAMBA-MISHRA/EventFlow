@@ -155,24 +155,24 @@ Development is divided into milestones so that each part can be implemented and 
 
 ### Phase 3: Event Operations
 
-- [ ] Email templates and bulk communication.
-- [ ] Judging configuration.
-- [ ] Judge dashboard and scoring.
-- [ ] Automated score calculation.
-- [ ] Results and rankings.
+- [x] Email templates and bulk communication.
+- [x] Judging configuration and event-scoped invitations.
+- [x] Judge dashboard and scoring.
+- [x] Automated score calculation.
+- [x] Results, rankings, tie resolution, and publication.
 
 ### Phase 4: Certification
 
-- [ ] Certificate template configuration.
-- [ ] Personalized certificate generation.
-- [ ] Winner certificates.
-- [ ] Certificate distribution.
-- [ ] QR-based certificate verification.
+- [x] Certificate template configuration.
+- [x] Personalized certificate generation.
+- [x] Winner certificates.
+- [x] Certificate distribution.
+- [x] QR-based certificate verification.
 
 ### Phase 5: Testing and Deployment
 
-- [ ] End-to-end workflow testing.
-- [ ] Authentication and authorization checks.
+- [x] Local workflow tests and mobile-width browser smoke.
+- [x] Authentication and authorization checks.
 - [ ] Security improvements.
 - [ ] Performance and reliability testing.
 - [ ] Production deployment.
@@ -194,7 +194,23 @@ The development process follows a few principles:
 
 ## What's Next?
 
-The next development block is **Participant Communication and Judge Assignment**. Organizers can now publish public registration forms, manage submitted responses in the participant spreadsheet, and export Excel or CSV.
+The next block is deployment preparation and a hosted smoke test with controlled recipients. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the model and API map.
+
+## Manual workflow check
+
+1. On a disposable database, create an event as an organizer. Publish its registration form and the event. Open the public form and register at least two participants with test mailboxes you control.
+2. Open **Judging & Rubrics**, set the weights to total 100%, save the rubric, and close registration. Invite a judge using a controlled address. Sign in with that address in a separate browser profile, reopen the email link, and accept.
+3. Refresh judging status as the organizer, confirm the selected participants, and start judging. Confirm the rubric and assignments are locked. As the judge, open **Judge Assignments**, save an incomplete draft, reopen the scorecard, and finalize complete marks. Try Submit All with completed drafts and verify submission counts in the organizer workspace.
+4. Open **Results & Rankings**. If scores tie at two decimals, explicitly order the tied participants. Inspect the score breakdown, download the CSV, and publish. Open the shareable results link in a signed-out window and check the public fields.
+5. Conclude the event. In **Certificates**, save issuer details and wording, review both previews, and generate certificates for selected participants. Download one PDF and the ZIP. Confirm the top three published ranks use winner certificates. A completed workshop can issue participation certificates directly.
+6. Queue a certificate to a controlled inbox. Check provider status and inbox receipt, open the attached PDF, and scan its QR code signed out. Sign in as a participant with the recipient email and open the email's separate claim link. Confirm the participant dashboard offers the download and, for judged events, a results link.
+
+## Deployment prerequisites
+
+- Install locked dependencies with `npm ci`. Build the frontend with `npm run build` and start the API with `npm run server`. Use the deployment secret store for MongoDB Atlas credentials, a strong `SESSION_SECRET`, the existing Gmail settings, and a stable `CERTIFICATE_CLAIM_SECRET` of at least 32 characters.
+- Use HTTPS, set `NODE_ENV=production`, and configure `CORS_ORIGIN`, `VITE_API_URL`, `VITE_PUBLIC_APP_URL`, and backend `PUBLIC_APP_URL`. Keep frontend and API same-site for the existing cookie policy. Configure the static host's history fallback for direct links and use `/api/health/db` for database readiness.
+- Verify the MongoDB replica-set indexes before opening traffic. Enable `CERTIFICATE_FONT_PATH` if your participants need glyphs outside the built-in font's coverage. PDFKit renders certificates, and JSZip builds bulk archives.
+- Run `npm test` against a disposable replica set. `npm run test:workflow` can launch its own test replica set through `mongodb-memory-server`. Set `MONGOMS_SYSTEM_BINARY` to a compatible installed `mongod` if binary download is unavailable. The workflow suite sends mail only through a mocked transport. The frontend build is available, and the repo has no separate lint script.
 
 ---
 
@@ -216,7 +232,7 @@ The script prompts for the administrator's full name, email address, and passwor
 
 **Status:** Active Development
 
-**Current Stage:** Block 3 complete. Next is Participant Communication and Judge Assignment.
+**Current stage** — Judging through certificate distribution is implemented. Hosted verification and production deployment remain open.
 
 See [PROJECT_STATUS.md](PROJECT_STATUS.md) for implementation details and verification results.
 

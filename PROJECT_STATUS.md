@@ -4,7 +4,7 @@
 **Tagline**: Plan. Conduct. Evaluate. Certify.  
 **Tech Stack**: React 19, Vite 8, Tailwind CSS v4, React Router v7, GSAP + ScrollTrigger, Node.js, Express 5, Mongoose 9, MongoDB Atlas, Argon2id, Zod, express-session, connect-mongo, csrf-csrf  
 **Repository Branch**: `main`  
-**Development Stage**: Block 4 (Email Automation and Communication) supports Gmail SMTP and Resend. Automated verification passed. Gmail rejected live SMTP authentication with the configured App Password. Judging, Rankings, and Certificates await approval.
+**Development stage** — Blocks 4A, 4B, 5, and lightweight 6 implement the registration-to-certificate workflow. The developer confirmed Gmail SMTP authentication and live delivery. Production hosting is pending.
 
 **Guiding Principle**: Real functionality over fake displays. Every operational UI element connects directly to verified backend logic and persistent MongoDB data.
 
@@ -230,7 +230,7 @@ src/
 
 ### Next development block
 
-**Judging, Rankings, and Certificates.** Implement digital judging execution against event rubrics, score aggregation/rankings, results publication, and certificate generation/distribution (reusing `server/services/emailProvider.js` attachment support).
+**Deployment preparation.** Configure the deployed frontend/API origins, secrets, replica-set database and health check, then run the controlled workflow smoke test described below.
 
 ---
 
@@ -283,7 +283,7 @@ Live verification requires a Resend sending key, verified sender domain, and con
 
 | Verification | Result |
 |---|---|
-| Live SMTP connection and authentication | Reached Gmail over TLS. Gmail rejected authentication with the configured App Password. Nodemailer's `verify()` submitted no email. |
+| Initial live SMTP check | The historical run reached Gmail over TLS and authentication failed. The developer subsequently confirmed Gmail authentication and live inbox delivery. |
 | `npm.cmd test` | 113 passed, 0 failed against a disposable replica set. |
 | `npm.cmd run test:emails` | 14 passed, 0 failed, included in the full total. SMTP and Resend responses were mocked. |
 | `npm.cmd run build` | Passed with Vite's main bundle size warning. |
@@ -291,4 +291,33 @@ Live verification requires a Resend sending key, verified sender domain, and con
 
 **Manual Gmail test.** Confirm two-step verification and generate a fresh App Password for the official account. In the backend environment set `EMAIL_PROVIDER=gmail`, `GMAIL_USER=eventflow21@gmail.com`, `GMAIL_APP_PASSWORD`, and `EMAIL_FROM="EventFlow <eventflow21@gmail.com>"`. Set `EMAIL_REPLY_TO` if replies should go to a separate monitored address. Restart the backend, open an event's **Emails** tab, confirm the active provider and sender, and use **Send Test** from an organizer account whose mailbox you control. Check the inbox and spam folder separately from the acceptance message. Then test a disposable public registration and a selected-recipient campaign. [Google App Password setup](https://support.google.com/accounts/answer/185833)
 
-**Remaining limitations.** Live sending and inbox receipt require successful SMTP authentication with a valid App Password. The SMTP result cannot establish inbox delivery or track bounces. Pacing and cooldowns apply per server process.
+SMTP provider acceptance tracks handoff. Confirm inbox receipt separately. Gmail pacing and cooldowns apply per server process.
+
+## 7. Judging, Results, and Certificates
+
+| Stage | Implementation |
+|---|---|
+| 4A | Organizers edit and order criteria, close registration, invite judges, review acceptance and select active registrations. Starting checks the rubric and active assignments, closes outstanding invitations, and freezes the rubric, judge assignments, and participant roster. |
+| 4B | Judges use their existing account and event-scoped invitation to access assigned events. Scorecards support incomplete drafts, server-calculated totals, immutable final submission, and atomic Submit All. Organizers see counts and pending participants. |
+| 5 | Finalized scores are averaged equally. Provisional scores omit missing evaluations. Ties are grouped at two displayed decimals and require an explicit ordering. Publication snapshots the ranks and public participant names. Organizers can inspect score breakdowns and export CSV. |
+| 6 | Completed events can issue participation certificates. Judged events require published results and assign winner layouts by the published top three ranks. PDFs are regenerated from stored issuance details, with QR verification, bulk ZIP, queue delivery and retry, and mailbox-backed participant claims. |
+
+### Models and routes
+
+- `Event` adds criterion IDs, order and weights, registration closure, private invitation and roster fields, tie decisions, an immutable-through-the-API published snapshot, and certificate wording. Existing rubric records remain readable and editable. Set and save weights before confirming judging. No bulk data migration is required.
+- `Evaluation` stores drafts and submitted marks with a unique event, judge, and registration key. `Certificate` stores issuance metadata with unique event/registration and public-ID indexes. `EmailCampaign` and `EmailDelivery` support certificate jobs using the existing retry rules.
+- Organizer route families under `/api/events/:id` include `/workflow`, `/judging` with `/close`, `/invitations`, and `/start`, `/results` with `/tie`, `/publish`, and `/export`, and `/certificates` with `/template`, `/issue`, `/pdf/:publicId`, `/zip`, `/email`, and `/retry`.
+- Authenticated routes include `/api/judge/accept`, `/api/judge/events`, and its event details, evaluation, and submit-all endpoints. Participant routes under `/api/participant/certificates` list and download only claimed certificates and accept a mailbox-backed claim.
+- Public endpoints are `GET /api/results/:slug` and `GET /api/certificates/verify/:publicId`. The new React routes are `/judge`, `/judge/events/:id`, `/judge/accept`, `/results/:slug`, `/verify/:publicId`, and `/certificates/claim`. The organizer workspace uses `JudgingWorkspace`, `ResultsWorkspace`, and `CertificatesWorkspace`.
+
+### Operations and compatibility
+
+- Invitations expire after 48 hours. Resend replaces the pending token and is limited to once a minute per invitation. The database stores only its digest. Invitations use the existing provider with a synchronous send so raw tokens stay out of the queue and database. A delivery failure leaves a pending invitation that the organizer can resend.
+- A judge must control the invitation mailbox and sign into the invited account. Judges see participant display names and their own marks only. Certificate downloads through the participant dashboard require a claim link delivered to the registration mailbox and a matching participant session.
+- `PUBLIC_APP_URL` supplies the public frontend origin for invitations and certificate QR links. Set `CERTIFICATE_CLAIM_SECRET` to a stable, independent random key with at least 32 characters. Rotation invalidates older unclaimed links. Use `CERTIFICATE_FONT_PATH` to supply a font for names outside the built-in font's character coverage. Check the deployed font and representative names visually.
+- PDFKit renders PDFs and JSZip assembles the downloadable ZIP. The database stores metadata instead of PDF files. Large judged rosters are checked against MongoDB document limits before being frozen. Changing a frozen participant's registration email makes that registration ineligible for issuance until the original address is restored. SMTP ambiguity is held for review by the existing queue.
+- Deployment requires a MongoDB replica set with the new indexes, HTTPS, a strong `SESSION_SECRET`, explicit `CORS_ORIGIN` and `VITE_API_URL`, and frontend history fallback. Prefer frontend and API on the same site for the existing session cookie policy. Set `VITE_PUBLIC_APP_URL` to the same frontend origin used by the backend. Keep Gmail sender configuration in the deployment secret store.
+
+### Verification
+
+The pre-change suite passed 113 tests and the pre-change build passed. The complete expanded suite passed **117 tests with zero failures** on disposable MongoDB replica sets, including all four `test:workflow` cases. The production build passed with Vite's existing main-bundle warning. The repository has no frontend lint script. A 390 × 844 headless Chrome smoke used a disposable database and mocked mail to exercise organizer setup, judge acceptance and scoring, public results, certificate issuance, email status, verification, and participant claim. The manual hosted and live workflow checks are in [README.md](README.md).
