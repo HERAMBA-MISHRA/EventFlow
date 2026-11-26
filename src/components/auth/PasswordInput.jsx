@@ -9,6 +9,7 @@ export function PasswordInput({
   onBlur,
   placeholder = '••••••••••••',
   error,
+  hasError = false,
   disabled = false,
   autoComplete = 'current-password',
   className = '',
@@ -39,10 +40,10 @@ export function PasswordInput({
         disabled={disabled}
         placeholder={placeholder}
         autoComplete={autoComplete}
-        aria-invalid={Boolean(error)}
+        aria-invalid={hasError || Boolean(error)}
         aria-describedby={describedBy}
         className={`w-full h-12 px-4 pr-12 text-sm text-[#091B39] bg-white rounded-xl border transition-all duration-200 placeholder:text-[#414755]/40 focus:outline-none disabled:opacity-50 disabled:bg-[#FCFAF8] disabled:cursor-not-allowed ${
-          error
+          error || hasError
             ? 'border-[#A30D3B] focus:border-[#A30D3B] focus:ring-2 focus:ring-[#A30D3B]/20'
             : 'border-[#EBE6E2] hover:border-[#DDD7D1] focus:border-[#E64B24] focus:ring-2 focus:ring-[#E64B24]/20'
         } ${className}`}

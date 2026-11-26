@@ -1,4 +1,4 @@
-import dotenv from 'dotenv';
+import 'dotenv/config';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { connectDB } from './config/db.js';
@@ -10,10 +10,10 @@ import authRouter from './routes/auth.js';
 import adminRouter from './routes/admin.js';
 import eventsRouter from './routes/events.js';
 import publicRegistrationRouter from './routes/publicRegistration.js';
+import { judgeRouter } from './routes/judging.js';
+import { publicResults } from './routes/results.js';
+import { participantCertificates, publicCertificates } from './routes/certificates.js';
 import { recoverInterruptedEmailJobs } from './services/emailQueue.js';
-
-// Load environment variables from .env
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -30,6 +30,7 @@ app.use(helmetMiddleware);
 // 3. CORS Configuration with allowlisted origins and credentials
 app.use(corsMiddleware);
 app.use('/api/register', publicRegistrationRouter);
+app.use(/\/api\/events\/[a-f0-9]{24}\/(judging\/start|results\/tie|certificates\/(issue|email))$/i, express.json({ limit: '3mb' }));
 app.use('/api/events', express.json({ limit: '192kb' }));
 
 // 4. Request Body Size Limits (Mitigate Denial of Service / Payload Injection)
@@ -40,13 +41,19 @@ app.use(express.urlencoded({ extended: false, limit: '10kb' }));
 app.use(cookieParser(SESSION_SECRET));
 
 // 6. Server-side Session Management with MongoStore
-app.use(createSessionMiddleware());
+const sessions = createSessionMiddleware();
+app.locals.sessionStore = sessions.store;
+app.use(sessions);
 
 // 7. API Routes
 app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/events', eventsRouter);
+app.use('/api/judge', judgeRouter);
+app.use('/api/results', publicResults);
+app.use('/api/certificates', publicCertificates);
+app.use('/api/participant/certificates', participantCertificates);
 
 // Root informational endpoint
 app.get('/', (req, res) => {
@@ -70,6 +77,9 @@ app.use(errorHandler);
  */
 export const startServer = async () => {
   try {
+    if (process.env.NODE_ENV === 'production' && (process.env.SESSION_SECRET?.trim().length ?? 0) < 32) {
+      throw new Error('Production requires a strong SESSION_SECRET of at least 32 characters.');
+    }
     console.log('[Server] Connecting to MongoDB Atlas...');
     await connectDB();
     await recoverInterruptedEmailJobs();

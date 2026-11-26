@@ -20,7 +20,7 @@ const emailCampaignSchema = new mongoose.Schema(
     },
     kind: {
       type: String,
-      enum: ['campaign', 'auto_confirmation', 'test'],
+      enum: ['campaign', 'auto_confirmation', 'test', 'certificate'],
       default: 'campaign',
       required: true,
     },

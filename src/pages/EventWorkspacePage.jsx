@@ -21,6 +21,10 @@ import {
   Mail,
 } from 'lucide-react';
 import { eventsApi } from '../api/events';
+import { request } from '../api/auth';
+import JudgingWorkspace from '../components/events/JudgingWorkspace';
+import ResultsWorkspace from '../components/events/ResultsWorkspace';
+import CertificatesWorkspace from '../components/events/CertificatesWorkspace';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -47,6 +51,8 @@ export function EventWorkspacePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
+  const [workflow, setWorkflow] = useState(null);
+  const [workflowError, setWorkflowError] = useState('');
 
   // Mutation / action states
   const [saving, setSaving] = useState(false);
@@ -108,6 +114,17 @@ export function EventWorkspacePage() {
     loadEvent();
   }, [id]);
 
+  useEffect(() => {
+    if (activeTab !== 'overview') return;
+    let active = true;
+    setWorkflow(null);
+    setWorkflowError('');
+    request('/api/events/' + id + '/workflow')
+      .then((result) => { if (active) setWorkflow(result); })
+      .catch((error) => { if (active) setWorkflowError(error.message); });
+    return () => { active = false; };
+  }, [activeTab, id]);
+
   const handleStatusChange = async (newStatus) => {
     try {
       setSaving(true);
@@ -157,14 +174,16 @@ export function EventWorkspacePage() {
     try {
       setSaving(true);
       setActionSuccess(null);
+      setActionError(null);
       const res = await eventsApi.updateEvent(id, { rubric: rubricCriteria });
       if (res.success && res.event) {
+        setRubricCriteria(res.event.rubric);
         setEvent(res.event);
         setActionSuccess('Evaluation rubric criteria saved successfully.');
         setTimeout(() => setActionSuccess(null), 4000);
       }
     } catch (err) {
-      alert(`Failed to save rubrics: ${err.message}`);
+      setActionError(err.message);
     } finally {
       setSaving(false);
     }
@@ -186,6 +205,18 @@ export function EventWorkspacePage() {
   const handleRemoveRubricCriterion = (index) => {
     setRubricCriteria(rubricCriteria.filter((_, idx) => idx !== index));
   };
+
+  function changeCriterion(index, values) {
+    setRubricCriteria((criteria) => criteria.map((criterion, i) => i === index ? { ...criterion, ...values } : criterion));
+  }
+
+  function moveCriterion(index, direction) {
+    setRubricCriteria((criteria) => {
+      const ordered = [...criteria];
+      [ordered[index], ordered[index + direction]] = [ordered[index + direction], ordered[index]];
+      return ordered;
+    });
+  }
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
@@ -275,7 +306,7 @@ export function EventWorkspacePage() {
     { id: 'participants', label: 'Participants', icon: Users, badge: event.registrationCount || 0 },
     { id: 'emails', label: 'Emails', icon: Mail },
     { id: 'judging', label: 'Judging & Rubrics', icon: FileCheck2 },
-    { id: 'results', label: 'Results & Ranks', icon: Sparkles },
+    { id: 'results', label: 'Results & Rankings', icon: Sparkles },
     { id: 'certificates', label: 'Certificates', icon: Award },
     { id: 'settings', label: 'Settings & Danger', icon: Settings },
   ];
@@ -285,7 +316,7 @@ export function EventWorkspacePage() {
       title={event.title}
       subtitle={`Lifecycle status: ${(event.status || 'draft').toUpperCase()} • Type: ${event.type}`}
     >
-      <div className="space-y-6">
+          <div className="space-y-6">
         {/* Navigation Breadcrumb & Quick Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-sm text-[#414755]">
@@ -318,7 +349,7 @@ export function EventWorkspacePage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  disabled={saving}
+                  disabled={saving || Boolean(event.judgingStartedAt)}
                   onClick={() => handleStatusChange('draft')}
                 >
                   Revert to Draft
@@ -341,7 +372,7 @@ export function EventWorkspacePage() {
             )}
 
             {['draft', 'published'].includes(event.status) && (
-              <Button variant="ghost" size="sm" disabled={saving}
+              <Button variant="ghost" size="sm" disabled={saving || Boolean(event.judgingStartedAt)}
                 onClick={() => {
                   if (window.confirm('Cancel this event? A cancelled event cannot be reopened.')) {
                     handleStatusChange('cancelled');
@@ -350,6 +381,7 @@ export function EventWorkspacePage() {
                 Cancel Event
               </Button>
             )}
+            {event.judgingStartedAt && event.status === 'published' && <span className="text-xs text-[#414755]">Judging has locked draft and cancellation actions.</span>}
             {event.status === 'cancelled' && <Badge variant="burgundy" size="md">Event Cancelled</Badge>}
           </div>
         </div>
@@ -440,6 +472,15 @@ export function EventWorkspacePage() {
 
             {/* Sidebar Stats & Milestones */}
             <div className="space-y-6">
+              <div className="space-y-2 rounded-3xl border border-[#EBE6E2] bg-white p-6 text-sm">
+                <h4 className="font-bold">Judging and certificates</h4>
+                {!workflow && <p>{workflowError || 'Loading workflow status…'}</p>}
+                {workflow && <>
+                  <p>{workflow.startedAt ? workflow.submitted + ' of ' + workflow.assigned + ' evaluations submitted' : 'Judging has not started'}</p>
+                  <p>{workflow.publishedAt ? 'Results published' : 'Results unpublished'}</p>
+                  <p>{workflow.certificates} certificates issued</p>
+                </>}
+              </div>
               <div className="bg-white rounded-3xl border border-[#EBE6E2] p-6 shadow-xs space-y-4">
                 <h4 className="text-xs font-bold text-[#091B39] uppercase tracking-wider">
                   Registration Capacity
@@ -525,6 +566,7 @@ export function EventWorkspacePage() {
 
         {/* Tab 4: Judging & Rubrics */}
         {activeTab === 'judging' && (
+          <div className="space-y-5">
           <div className="bg-white rounded-3xl border border-[#EBE6E2] p-8 shadow-xs space-y-8">
             <div className="border-b border-[#EBE6E2] pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
@@ -538,34 +580,45 @@ export function EventWorkspacePage() {
                 variant="primary"
                 size="sm"
                 onClick={handleSaveRubrics}
-                disabled={saving}
+                disabled={saving || Boolean(event.judgingStartedAt)}
                 icon={CheckCircle2}
               >
                 {saving ? 'Saving...' : 'Save Rubric'}
               </Button>
             </div>
 
-            {/* Criteria List */}
+            <p className="text-sm">{event.judgingStartedAt ? 'The rubric is locked.' : 'Set percentage weights totaling 100% and save before starting judging.'}</p>
+            <fieldset disabled={Boolean(event.judgingStartedAt)} className="space-y-5">
             <div className="space-y-3">
               {rubricCriteria.map((crit, index) => (
                 <div
-                  key={index}
-                  className="p-4 bg-[#FCFAF8] border border-[#EBE6E2] rounded-2xl flex items-center justify-between gap-4"
+                  key={crit.id || index}
+                  className="space-y-3 rounded-2xl border border-[#EBE6E2] bg-[#FCFAF8] p-4"
                 >
-                  <div>
-                    <span className="text-sm font-bold text-[#091B39]">{crit.name}</span>
-                    {crit.description && (
-                      <p className="text-xs text-[#414755] mt-0.5">{crit.description}</p>
-                    )}
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="space-y-1 text-xs">Criterion
+                      <input className="block w-full rounded-lg border bg-white p-2" maxLength={120} value={crit.name} onChange={(e) => changeCriterion(index, { name: e.target.value })} />
+                    </label>
+                    <label className="space-y-1 text-xs">Description
+                      <input className="block w-full rounded-lg border bg-white p-2" maxLength={500} value={crit.description || ''} onChange={(e) => changeCriterion(index, { description: e.target.value })} />
+                    </label>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <Badge variant="orange" size="sm" className="font-mono">
-                      Max: {crit.maxScore} pts
-                    </Badge>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="text-xs">Max marks
+                      <input className="ml-2 w-20 rounded-lg border p-1" type="number" min="1" max="100" step="any" value={crit.maxScore ?? ''} onChange={(e) => changeCriterion(index, { maxScore: e.target.value === '' ? undefined : Number(e.target.value) })} />
+                    </label>
+                    <label className="text-xs">Weight %
+                      <input className="ml-2 w-20 rounded-lg border p-1" type="number" min="0" max="100" step="0.01" value={crit.weight ?? ''} onChange={(e) => {
+                        changeCriterion(index, { weight: e.target.value === '' ? undefined : Number(e.target.value) });
+                      }} />
+                    </label>
+                    <Button size="sm" variant="secondary" disabled={index === 0} onClick={() => moveCriterion(index, -1)}>Move up</Button>
+                    <Button size="sm" variant="secondary" disabled={index === rubricCriteria.length - 1} onClick={() => moveCriterion(index, 1)}>Move down</Button>
                     <button
                       onClick={() => handleRemoveRubricCriterion(index)}
                       className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
                       title="Remove criterion"
+                      aria-label="Remove criterion"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -625,38 +678,19 @@ export function EventWorkspacePage() {
                 </Button>
               </div>
             </div>
+            </fieldset>
+          </div>
+          <JudgingWorkspace event={event} onChanged={async () => {
+            const response = await eventsApi.getEventById(id);
+            setEvent(response.event);
+            if (response.event.judgingStartedAt) setRubricCriteria(response.event.rubric);
+          }} />
           </div>
         )}
 
-        {/* Tab 5: Results & Rankings */}
-        {activeTab === 'results' && (
-          <div className="bg-white rounded-3xl border border-[#EBE6E2] p-8 shadow-xs text-center space-y-4">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] flex items-center justify-center text-[#E64B24]">
-              <Sparkles className="w-7 h-7" />
-            </div>
-            <div className="max-w-md mx-auto space-y-1">
-              <h4 className="text-base font-bold text-[#091B39]">Leaderboard & Results Hub</h4>
-              <p className="text-xs text-[#414755] leading-relaxed">
-                Rankings and aggregated evaluations will appear automatically once judges finalize scores against your evaluation rubrics.
-              </p>
-            </div>
-          </div>
-        )}
+        {activeTab === 'results' && <ResultsWorkspace key={id} event={event} />}
 
-        {/* Tab 6: Certificates */}
-        {activeTab === 'certificates' && (
-          <div className="bg-white rounded-3xl border border-[#EBE6E2] p-8 shadow-xs text-center space-y-4">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] flex items-center justify-center text-[#E64B24]">
-              <Award className="w-7 h-7" />
-            </div>
-            <div className="max-w-md mx-auto space-y-1">
-              <h4 className="text-base font-bold text-[#091B39]">Certificate Distribution</h4>
-              <p className="text-xs text-[#414755] leading-relaxed">
-                Automated certificate generation unlocks when the event lifecycle is marked as Completed.
-              </p>
-            </div>
-          </div>
-        )}
+        {activeTab === 'certificates' && <CertificatesWorkspace key={id} event={event} />}
 
         {/* Tab 7: Settings & Danger Zone */}
         {activeTab === 'settings' && (

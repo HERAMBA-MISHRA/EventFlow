@@ -119,11 +119,15 @@ export const updateEventSchema = z
     rubric: z
       .array(
         z.object({
-          name: z.string().trim().min(1),
-          description: z.string().trim().optional(),
+          id: z.uuid().optional(),
+          weight: z.number().min(0).max(100).optional(),
+          order: z.number().int().nonnegative().optional(),
+          name: z.string().trim().min(1).max(120),
+          description: z.string().trim().max(500).optional(),
           maxScore: z.number().min(1).max(100),
         })
       )
+      .max(50)
       .optional(),
   })
   .refine(

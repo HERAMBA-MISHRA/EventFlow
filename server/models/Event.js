@@ -28,6 +28,9 @@ const formFieldSchema = new mongoose.Schema(
 
 const rubricCriteriaSchema = new mongoose.Schema(
   {
+    id: String,
+    weight: Number,
+    order: Number,
     name: { type: String, required: true, trim: true },
     description: { type: String, trim: true },
     maxScore: { type: Number, required: true, min: 1, max: 100, default: 10 },
@@ -154,6 +157,35 @@ const eventSchema = new mongoose.Schema(
         { name: 'Presentation & Pitch', description: 'Clarity, demo quality, and communication', maxScore: 25 },
       ],
     },
+    registrationClosed: { type: Boolean, default: false },
+    judgingStartedAt: Date,
+    certificateTemplate: {
+      type: new mongoose.Schema({ issuer: String, participationWording: String, winnerWording: String, signatory: String }, { _id: false }),
+      select: false,
+    },
+    tieDecisions: {
+      type: [{ _id: false, scoreKey: Number, order: [String], decidedAt: Date }],
+      select: false,
+    },
+    publishedResults: {
+      type: new mongoose.Schema({
+        publishedAt: Date,
+        title: String,
+        rows: [{ _id: false, registrationId: mongoose.Schema.Types.ObjectId, name: String, score: Number, rank: Number }],
+      }, { _id: false }),
+      select: false,
+    },
+    judgeInvitations: {
+      type: [{
+        name: String, email: String, tokenHash: String, expiresAt: Date,
+        accountId: mongoose.Schema.Types.ObjectId, acceptedAt: Date, sentAt: Date,
+      }],
+      select: false,
+    },
+    judgingRoster: {
+      type: [{ _id: false, registrationId: mongoose.Schema.Types.ObjectId, name: String, email: String }],
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -161,6 +193,11 @@ const eventSchema = new mongoose.Schema(
     toJSON: {
       transform: (doc, ret) => {
         delete ret.__v;
+        delete ret.judgeInvitations;
+        delete ret.judgingRoster;
+        delete ret.tieDecisions;
+        delete ret.publishedResults;
+        delete ret.certificateTemplate;
         return ret;
       },
     },

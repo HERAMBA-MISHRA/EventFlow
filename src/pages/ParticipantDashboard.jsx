@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Calendar,
   Award,
@@ -10,6 +11,8 @@ import { useAuth } from '../context/AuthContext';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { request } from '../api/auth';
+import { ParticipantCertificates } from '../components/events/CertificatesWorkspace';
 
 /**
  * Participant Dashboard — /participant
@@ -17,6 +20,17 @@ import { Button } from '../components/ui/Button';
  */
 export function ParticipantDashboard() {
   const { user } = useAuth();
+  const { hash } = useLocation();
+  const [certificates, setCertificates] = useState([]);
+  const [certificateError, setCertificateError] = useState('');
+  const [loadingCertificates, setLoadingCertificates] = useState(true);
+  useEffect(() => {
+    request('/api/participant/certificates').then(({ certificates }) => setCertificates(certificates))
+      .catch((error) => setCertificateError(error.message)).finally(() => setLoadingCertificates(false));
+  }, []);
+  useEffect(() => {
+    if (hash === '#certificates') document.getElementById('certificates')?.scrollIntoView();
+  }, [hash, loadingCertificates]);
 
   // Real participant metrics (0 registrations until public registration occurs)
   const realStats = [
@@ -28,7 +42,7 @@ export function ParticipantDashboard() {
     },
     {
       title: 'Verified Certificates',
-      value: '0',
+      value: loadingCertificates || certificateError ? '—' : String(certificates.length),
       sub: 'Issued upon event completion',
       icon: Award,
     },
@@ -148,36 +162,7 @@ export function ParticipantDashboard() {
           </div>
         </div>
 
-        {/* Verified Certificates — Authentic Empty State */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-lg font-bold text-[#091B39]">
-                My Verified Certificates
-              </h3>
-              <p className="text-xs text-[#414755]">
-                Cryptographically verifiable credentials issued upon event completion
-              </p>
-            </div>
-
-            <span className="text-xs text-[#414755] font-medium">
-              0 certificates
-            </span>
-          </div>
-
-          {/* Genuine Empty State (No Fabricated Cards) */}
-          <div className="p-12 bg-white rounded-3xl border border-[#EBE6E2] text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] flex items-center justify-center mx-auto text-[#414755]">
-              <Award className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="text-base font-bold text-[#091B39]">No certificates issued yet</h4>
-              <p className="text-xs text-[#414755] max-w-sm mx-auto mt-1 leading-relaxed">
-                When you participate in and complete college events, your verified digital certificates will be issued by event conveners and displayed here for download and public verification.
-              </p>
-            </div>
-          </div>
-        </div>
+        <ParticipantCertificates certificates={certificates} error={certificateError} loading={loadingCertificates} />
 
       </div>
     </DashboardLayout>

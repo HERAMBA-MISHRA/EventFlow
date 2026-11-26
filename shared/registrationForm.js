@@ -19,6 +19,7 @@ export const mandatoryFields = [
 ];
 
 export function registrationAvailability(event, used = event.registrationCount ?? 0) {
+  if (event.registrationClosed) return 'Registration has been closed by the organizer.';
   if (!event.formPublished) return 'The registration form is still a draft.';
   if (event.status !== 'published') return 'The event is not in Published status.';
   const deadline = new Date(event.registrationDeadline).getTime();

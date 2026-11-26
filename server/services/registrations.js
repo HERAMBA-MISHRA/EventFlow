@@ -34,7 +34,7 @@ export const findPublicEvent = (slug) => Event.findOne({
   slug,
   status: 'published',
   formPublished: true,
-}).select('slug title description startDate endDate registrationDeadline locationType venueOrLink formDetails formSchema capacity status formPublished').lean();
+}).select('slug title description startDate endDate registrationDeadline locationType venueOrLink formDetails formSchema capacity status formPublished registrationClosed').lean();
 
 export function requireEvent(event) {
   if (!event) throw new RegistrationError(404, 'REGISTRATION_UNAVAILABLE', 'Registration is unavailable for this event.');
@@ -81,7 +81,7 @@ export async function createRegistration(filter, answers, { guest = false } = {}
     if (guest) {
       const reason = registrationAvailability(event, used);
       if (reason) throw new RegistrationError(409, 'REGISTRATION_CLOSED', reason);
-    } else if (['completed', 'cancelled'].includes(event.status)) {
+    } else if (event.registrationClosed || event.judgingStartedAt || ['completed', 'cancelled'].includes(event.status)) {
       throw new RegistrationError(409, 'EVENT_CLOSED', 'This event is closed to new registrations.');
     }
     checkCapacity(event, used);

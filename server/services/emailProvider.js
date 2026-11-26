@@ -252,6 +252,13 @@ export async function sendEmail({ to, subject, html, text, replyTo, attachments,
   }
 
   try {
+    const resendPayload = { ...payload };
+    if (payload.attachments) {
+      resendPayload.attachments = payload.attachments.map(({ filename, content, contentType }) => ({
+        filename, content: Buffer.isBuffer(content) ? content.toString('base64') : content,
+        content_type: contentType,
+      }));
+    }
     const response = await fetch(RESEND_API_URL, {
       method: 'POST',
       headers: {
@@ -259,7 +266,7 @@ export async function sendEmail({ to, subject, html, text, replyTo, attachments,
         'Content-Type': 'application/json',
         ...(idempotencyKey ? { 'Idempotency-Key': stripHeaderBreaks(idempotencyKey).slice(0, 128) } : {}),
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(resendPayload),
       signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     });
 

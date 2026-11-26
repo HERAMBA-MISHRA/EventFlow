@@ -30,7 +30,7 @@ function columnsFor(fields, rows) {
   ];
 }
 
-function csvValue(value) {
+export function csvValue(value) {
   if (value instanceof Date) value = value.toISOString();
   if (typeof value === 'string' && /^(?:[\s\u0000-\u001f]*[=+@-]|[\t\r\n])/.test(value.normalize('NFKC'))) {
     value = "'" + value;

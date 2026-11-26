@@ -25,6 +25,7 @@ const emailDeliverySchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    certificateId: { type: mongoose.Schema.Types.ObjectId, ref: 'Certificate' },
     recipientName: {
       type: String,
       trim: true,
@@ -40,7 +41,7 @@ const emailDeliverySchema = new mongoose.Schema(
     },
     kind: {
       type: String,
-      enum: ['campaign', 'auto_confirmation', 'test'],
+      enum: ['campaign', 'auto_confirmation', 'test', 'certificate'],
       default: 'campaign',
       required: true,
     },

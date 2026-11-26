@@ -11,6 +11,9 @@ import ParticipantDashboard from './pages/ParticipantDashboard';
 import CreateEventPage from './pages/CreateEventPage';
 import EventWorkspacePage from './pages/EventWorkspacePage';
 import PublicRegistrationPage from './pages/PublicRegistrationPage';
+import JudgePage, { JudgeAcceptPage } from './pages/JudgePage';
+import { PublicResultsPage } from './components/events/ResultsWorkspace';
+import { CertificateClaimPage, CertificateVerificationPage } from './components/events/CertificatesWorkspace';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 /**
@@ -46,6 +49,12 @@ export default function App() {
         <ScrollToTop />
         <Routes>
           <Route path="/register/:slug" element={<PublicRegistrationPage />} />
+          <Route path="/judge/accept" element={<JudgeAcceptPage />} />
+          <Route path="/results/:slug" element={<PublicResultsPage />} />
+          <Route path="/verify/:publicId" element={<CertificateVerificationPage />} />
+          <Route path="/certificates/claim" element={<CertificateClaimPage />} />
+          <Route path="/judge" element={<ProtectedRoute><JudgePage /></ProtectedRoute>} />
+          <Route path="/judge/events/:id" element={<ProtectedRoute><JudgePage /></ProtectedRoute>} />
           {/* Public Marketing & Auth Routes */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />

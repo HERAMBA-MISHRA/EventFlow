@@ -5,6 +5,8 @@ import Registration from '../models/Registration.js';
 import EmailTemplate from '../models/EmailTemplate.js';
 import EmailCampaign from '../models/EmailCampaign.js';
 import EmailDelivery from '../models/EmailDelivery.js';
+import Certificate from '../models/Certificate.js';
+import { certificateClaimUrl, certificatePdf } from './certificates.js';
 import {
   DEFAULT_EMAIL_TEMPLATES,
   buildPlaceholderValues,
@@ -162,11 +164,25 @@ async function deliverClaimedRecord(delivery) {
       values,
     });
 
+    let attachments;
+    if (delivery.kind === 'certificate') {
+      const certificate = await Certificate.findOne({
+        _id: delivery.certificateId, eventId: delivery.eventId, registrationId: delivery.registrationId,
+        recipientEmail: delivery.recipientEmail,
+      }).lean();
+      if (!certificate) {
+        await finish({ status: 'failed', lastError: 'The issued certificate is unavailable.' });
+        return { status: 'failed' };
+      }
+      rendered.text += '\n\nSign in with this email to claim your certificate: ' + certificateClaimUrl(certificate);
+      attachments = [{ filename: 'eventflow-certificate.pdf', content: await certificatePdf(certificate), contentType: 'application/pdf' }];
+    }
     const result = await sendEmail({
       to: delivery.recipientEmail,
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      ...(attachments ? { attachments, html: undefined } : {}),
       idempotencyKey: delivery.idempotencyKey || `delivery-${delivery._id}`,
     });
 
@@ -180,10 +196,11 @@ async function deliverClaimedRecord(delivery) {
         sentAt: new Date(),
       });
     } else {
-      outcome = { status: 'failed', error: result.error, uncertain: result.uncertain };
+      const error = delivery.kind === 'certificate' ? 'Certificate email was not accepted by the provider.' : result.error;
+      outcome = { status: 'failed', error, uncertain: result.uncertain };
       await finish({
         status: outcome.status,
-        lastError: result.error,
+        lastError: error,
         ...(result.uncertain ? { uncertainSince: delivery.uncertainSince || delivery.processingStartedAt } : {}),
       });
     }

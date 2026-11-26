@@ -3,10 +3,16 @@ import mongoose from 'mongoose';
 import Event, { EVENT_QUOTA_LIMIT } from '../models/Event.js';
 import Organizer from '../models/Organizer.js';
 import Registration from '../models/Registration.js';
+import Evaluation from '../models/Evaluation.js';
+import Certificate from '../models/Certificate.js';
 import { countActive, RegistrationError } from '../services/registrations.js';
 import { compatibleQuestions } from '../validators/registration.js';
 import registrationsRouter from './registrations.js';
 import emailsRouter from './emails.js';
+import { endpoint, organizerJudging, ownedEvent } from './judging.js';
+import { organizerResults } from './results.js';
+import { organizerCertificates } from './certificates.js';
+import { prepareRubric } from '../services/judging.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { doubleCsrfProtection } from '../middleware/csrf.js';
 import {
@@ -29,6 +35,22 @@ router.use(requireAuth);
 router.use(requireRole('organizer'));
 router.use('/:id/registrations', registrationsRouter);
 router.use('/:id/emails', emailsRouter);
+router.use('/:id/judging', organizerJudging);
+router.use('/:id/results', organizerResults);
+router.use('/:id/certificates', organizerCertificates);
+
+router.get('/:id/workflow', endpoint(async (req, res) => {
+  const event = await ownedEvent(req);
+  const [submitted, certificates] = await Promise.all([
+    Evaluation.countDocuments({ eventId: event.id, status: 'submitted' }),
+    Certificate.countDocuments({ eventId: event.id }),
+  ]);
+  res.json({
+    submitted, certificates, startedAt: event.judgingStartedAt,
+    assigned: event.judgingRoster.length * event.judgeInvitations.filter(({ acceptedAt }) => acceptedAt).length,
+    publishedAt: event.publishedResults?.publishedAt,
+  });
+}));
 
 /**
  * Helper to validate MongoDB ObjectId
@@ -214,6 +236,11 @@ router.patch(
       }
 
       const updates = req.validatedData;
+      if (event.judgingStartedAt && (updates.rubric !== undefined ||
+        (updates.status !== undefined && !['published', 'completed'].includes(updates.status)))) {
+        return res.status(409).json({ code: 'JUDGING_LOCKED', message: 'The rubric and judging workflow are locked.' });
+      }
+      if (updates.rubric) updates.rubric = prepareRubric(updates.rubric);
       const hasRegistrations = Boolean(await Registration.exists({ eventId: event._id }));
       if (hasRegistrations && updates.formSchema && !compatibleQuestions(event.formSchema, updates.formSchema)) {
         return res.status(409).json({
@@ -289,6 +316,9 @@ router.patch(
         event: { ...event.toJSON(), hasRegistrations },
       });
     } catch (error) {
+      if (error instanceof RegistrationError) {
+        return res.status(error.status).json({ code: error.code, message: error.message });
+      }
       if (error instanceof mongoose.Error.VersionError) {
         return res.status(409).json({
           success: false,

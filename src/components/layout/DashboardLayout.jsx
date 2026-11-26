@@ -78,7 +78,7 @@ export function DashboardLayout({ children, title, subtitle }) {
         { name: 'Participant Hub', href: '/participant', icon: LayoutDashboard },
         { name: 'My Registrations', href: '#', icon: Calendar },
         { name: 'Submissions', href: '#', icon: Layers },
-        { name: 'My Certificates', href: '#', icon: Award },
+        { name: 'My Certificates', href: '/participant#certificates', icon: Award },
         { name: 'Profile & Preferences', href: '#', icon: Settings },
       ],
     },
@@ -91,7 +91,8 @@ export function DashboardLayout({ children, title, subtitle }) {
     if (href.includes('?')) {
       return `${location.pathname}${location.search}` === href;
     }
-    return location.pathname === href && !location.search;
+    if (href.includes('#')) return location.pathname + location.hash === href;
+    return location.pathname === href && !location.search && !location.hash;
   };
 
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
@@ -160,7 +161,7 @@ export function DashboardLayout({ children, title, subtitle }) {
             Main Navigation
           </p>
 
-          {currentRoleConfig.navItems.map((item) => {
+          {[...currentRoleConfig.navItems, { name: 'Judge Assignments', href: '/judge', icon: FileCheck2 }].map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
 
