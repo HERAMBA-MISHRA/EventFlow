@@ -18,6 +18,7 @@ import {
   Sparkles,
   Sliders,
   ShieldAlert,
+  Mail,
 } from 'lucide-react';
 import { eventsApi } from '../api/events';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
@@ -26,6 +27,7 @@ import { Button } from '../components/ui/Button';
 import { RegistrationFormEditor } from '../components/events/RegistrationFormEditor';
 import { RegistrationSharing } from '../components/events/RegistrationSharing';
 import { ParticipantSpreadsheet } from '../components/events/ParticipantSpreadsheet';
+import { EmailWorkspace } from '../components/events/EmailWorkspace';
 import { mandatoryFields, registrationAvailability } from '../../shared/registrationForm.js';
 
 function editableFields(fields) {
@@ -271,6 +273,7 @@ export function EventWorkspacePage() {
     { id: 'overview', label: 'Overview', icon: Calendar },
     { id: 'forms', label: 'Registration Form', icon: Layers },
     { id: 'participants', label: 'Participants', icon: Users, badge: event.registrationCount || 0 },
+    { id: 'emails', label: 'Emails', icon: Mail },
     { id: 'judging', label: 'Judging & Rubrics', icon: FileCheck2 },
     { id: 'results', label: 'Results & Ranks', icon: Sparkles },
     { id: 'certificates', label: 'Certificates', icon: Award },
@@ -517,6 +520,8 @@ export function EventWorkspacePage() {
         {activeTab === 'participants' && (
           <ParticipantSpreadsheet key={id} event={event} onSummary={updateRegistrationSummary} />
         )}
+
+        {activeTab === 'emails' && <EmailWorkspace key={id} event={event} />}
 
         {/* Tab 4: Judging & Rubrics */}
         {activeTab === 'judging' && (

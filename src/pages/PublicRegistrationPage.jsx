@@ -18,6 +18,7 @@ function RegistrationPage({ slug }) {
   const [issue, setIssue] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [registrationId, setRegistrationId] = useState('');
+  const [emailStatus, setEmailStatus] = useState('');
 
   useEffect(() => {
     let current = true;
@@ -38,6 +39,7 @@ function RegistrationPage({ slug }) {
     try {
       const result = await registrationsApi.submit(slug, readAnswers(e.currentTarget, event.fields));
       setRegistrationId(result.registrationId);
+      setEmailStatus(result.confirmationEmailStatus || '');
     } catch (error) {
       setIssue(error.message);
       setFieldErrors(Object.fromEntries((error.errors ?? []).map(({ field, message }) => [field, message])));
@@ -84,6 +86,9 @@ function RegistrationPage({ slug }) {
           <section role="status" className="space-y-2 rounded-3xl border border-emerald-200 bg-white p-6">
             <h2 className="text-xl font-bold">You’re registered</h2>
             <p>Your registration ID is <strong className="break-all">{registrationId}</strong>.</p>
+            {emailStatus === 'provider_accepted' && (
+              <p className="text-sm text-emerald-800">The email provider accepted your confirmation email.</p>
+            )}
           </section>
         )}
         {event && !event.accepting && !registrationId && (

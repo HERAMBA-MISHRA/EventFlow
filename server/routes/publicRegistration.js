@@ -43,11 +43,12 @@ router.post('/:slug', limit(25), express.json({ limit: '128kb' }), registrationH
   if (!req.is('application/json')) throw new RegistrationError(415, 'JSON_REQUIRED', 'Send registration answers as JSON.');
   const parsed = answerPayload.safeParse(req.body);
   if (!parsed.success) throw new RegistrationError(400, 'INVALID_REGISTRATION', 'Provide only the configured registration answers.');
-  const { result } = await createRegistration(
+  const { result, confirmationEmailStatus } = await createRegistration(
     { slug: req.params.slug, status: 'published', formPublished: true },
     parsed.data.answers,
     { guest: true }
   );
+  res.set('X-Confirmation-Email-Status', confirmationEmailStatus);
   res.status(201).json({ registrationId: result.registrationId });
 }));
 

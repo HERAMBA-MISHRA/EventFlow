@@ -11,10 +11,15 @@ dotenv.config({ quiet: true });
 process.env.NODE_ENV = 'test';
 process.env.MONGODB_DB_NAME = 'eventflow_automated_test';
 process.env.TEST_SKIP_RATE_LIMIT = 'true';
+process.env.RESEND_API_KEY = '';
+process.env.EMAIL_FROM = '';
 
 const { default: Event } = await import('../models/Event.js');
 const { default: Registration } = await import('../models/Registration.js');
 const { default: Organizer } = await import('../models/Organizer.js');
+const { default: EmailCampaign } = await import('../models/EmailCampaign.js');
+const { default: EmailDelivery } = await import('../models/EmailDelivery.js');
+const { default: EmailTemplate } = await import('../models/EmailTemplate.js');
 const { connectDB, disconnectDB } = await import('../config/db.js');
 const { createSessionMiddleware } = await import('../config/session.js');
 const { default: authRouter } = await import('../routes/auth.js');
@@ -129,6 +134,8 @@ after(async () => {
     await new Promise((resolve) => server.close(resolve));
   }
   if (mongoose.connection.name === 'eventflow_automated_test') {
+    const eventId = { $in: eventIds };
+    await Promise.all([EmailDelivery, EmailCampaign, EmailTemplate].map((model) => model.deleteMany({ eventId })));
     await Registration.deleteMany({ eventId: { $in: eventIds } });
     await Event.deleteMany({ _id: { $in: eventIds } });
     await Organizer.deleteMany({ email: { $in: identities } });

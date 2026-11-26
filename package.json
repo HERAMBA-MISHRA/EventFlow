@@ -16,7 +16,8 @@
     "test:events": "node server/test/event-lifecycle.test.js",
     "test:admin": "node server/test/admin-verification.test.js",
     "test:registrations": "node --test server/test/registration.test.js",
-    "test": "node server/test/db.test.js && node server/test/auth.test.js && node server/test/auth-integration.test.js && node server/test/three-role-auth.test.js && node server/test/event-lifecycle.test.js && node server/test/admin-verification.test.js && npm run test:registrations",
+    "test:emails": "node --test server/test/email.test.js",
+    "test": "node server/test/db.test.js && node server/test/auth.test.js && node server/test/auth-integration.test.js && node server/test/three-role-auth.test.js && node server/test/event-lifecycle.test.js && node server/test/admin-verification.test.js && npm run test:registrations && npm run test:emails",
     "admin:create": "node server/scripts/createAdmin.js"
   },
   "dependencies": {

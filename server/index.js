@@ -10,6 +10,7 @@ import authRouter from './routes/auth.js';
 import adminRouter from './routes/admin.js';
 import eventsRouter from './routes/events.js';
 import publicRegistrationRouter from './routes/publicRegistration.js';
+import { recoverInterruptedEmailJobs } from './services/emailQueue.js';
 
 // Load environment variables from .env
 dotenv.config();
@@ -71,11 +72,15 @@ export const startServer = async () => {
   try {
     console.log('[Server] Connecting to MongoDB Atlas...');
     await connectDB();
+    await recoverInterruptedEmailJobs();
+    const emailRecovery = setInterval(recoverInterruptedEmailJobs, 60_000);
+    emailRecovery.unref();
 
     const server = app.listen(PORT, () => {
       console.log(`[Server] EventFlow backend server running on http://localhost:${PORT}`);
     });
 
+    server.once('close', () => clearInterval(emailRecovery));
     return server;
   } catch (error) {
     console.error(`[Server] Server startup aborted: ${error.message}`);

@@ -4,6 +4,7 @@ import Registration from '../models/Registration.js';
 import { registrationAvailability } from '../../shared/registrationForm.js';
 import { registrationFormSchema } from '../validators/event.js';
 import { validateAnswers } from '../validators/registration.js';
+import { sendRegistrationConfirmationEmail } from './emailQueue.js';
 
 export class RegistrationError extends Error {
   constructor(status, code, message, errors) {
@@ -74,8 +75,9 @@ export function checkedAnswers(fields, answers) {
   return data;
 }
 
-export function createRegistration(filter, answers, { guest = false } = {}) {
-  return mutateRegistrations(filter, async ({ event, used, session }) => {
+export async function createRegistration(filter, answers, { guest = false } = {}) {
+  let committedEvent = null;
+  const outcome = await mutateRegistrations(filter, async ({ event, used, session }) => {
     if (guest) {
       const reason = registrationAvailability(event, used);
       if (reason) throw new RegistrationError(409, 'REGISTRATION_CLOSED', reason);
@@ -86,8 +88,20 @@ export function createRegistration(filter, answers, { guest = false } = {}) {
     const fields = validatedQuestions(event);
     const data = checkedAnswers(fields, answers);
     const row = new Registration({ ...data, eventId: event._id, questions: publicQuestions(fields) });
+    committedEvent = event;
     return row.save({ session });
   });
+
+  let confirmationEmailStatus = 'skipped';
+  if (guest && committedEvent && outcome?.result) {
+    const emailOutcome = await sendRegistrationConfirmationEmail({
+      event: committedEvent,
+      registration: outcome.result,
+    });
+    confirmationEmailStatus = emailOutcome.status;
+  }
+
+  return { ...outcome, confirmationEmailStatus };
 }
 
 export function registrationHandler(callback) {

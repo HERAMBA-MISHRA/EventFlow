@@ -30,7 +30,7 @@ export const corsOptions = {
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-csrf-token'],
-  exposedHeaders: ['x-csrf-token'],
+  exposedHeaders: ['x-csrf-token', 'x-confirmation-email-status'],
   optionsSuccessStatus: 200,
 };
 

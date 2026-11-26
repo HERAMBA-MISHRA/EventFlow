@@ -6,6 +6,7 @@ import Registration from '../models/Registration.js';
 import { countActive, RegistrationError } from '../services/registrations.js';
 import { compatibleQuestions } from '../validators/registration.js';
 import registrationsRouter from './registrations.js';
+import emailsRouter from './emails.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { doubleCsrfProtection } from '../middleware/csrf.js';
 import {
@@ -27,6 +28,7 @@ const statusTransitions = {
 router.use(requireAuth);
 router.use(requireRole('organizer'));
 router.use('/:id/registrations', registrationsRouter);
+router.use('/:id/emails', emailsRouter);
 
 /**
  * Helper to validate MongoDB ObjectId

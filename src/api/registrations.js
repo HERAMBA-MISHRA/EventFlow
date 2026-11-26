@@ -13,7 +13,9 @@ async function guestRequest(slug, answers) {
     body: JSON.stringify({ answers }),
   };
   const response = await fetch(`${API_BASE}/api/register/${encodeURIComponent(slug)}`, { ...options, credentials: 'omit' });
-  return (await requireResponse(response)).json();
+  const result = await (await requireResponse(response)).json();
+  if (answers === undefined) return result;
+  return { ...result, confirmationEmailStatus: response.headers.get('X-Confirmation-Email-Status') };
 }
 
 const rosterPath = (eventId) => `/api/events/${eventId}/registrations`;

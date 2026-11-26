@@ -124,6 +124,14 @@ const eventSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    emailTemplatesInitialized: {
+      type: Boolean,
+      select: false,
+    },
+    autoConfirmEmail: {
+      type: Boolean,
+      default: true,
+    },
     formDetails: {
       title: { type: String, default: '' },
       description: { type: String, default: '' },

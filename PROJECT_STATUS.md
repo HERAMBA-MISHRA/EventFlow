@@ -4,7 +4,7 @@
 **Tagline**: Plan. Conduct. Evaluate. Certify.  
 **Tech Stack**: React 19, Vite 8, Tailwind CSS v4, React Router v7, GSAP + ScrollTrigger, Node.js, Express 5, Mongoose 9, MongoDB Atlas, Argon2id, Zod, express-session, connect-mongo, csrf-csrf  
 **Repository Branch**: `main`  
-**Development Stage**: Block 3 complete. Next block is Participant Communication and Judge Assignment.
+**Development Stage**: Block 4 (Email Automation and Communication) implemented and verified locally. Live Resend sending awaits configuration and verification. Judging, Rankings, and Certificates await approval.
 
 **Guiding Principle**: Real functionality over fake displays. Every operational UI element connects directly to verified backend logic and persistent MongoDB data.
 
@@ -116,7 +116,7 @@ The workspace Vite process served the updated creation page. The non-watch devel
 
 ## 3. Test Verification & Code Health
 
-Database-backed suites ran against `eventflow_automated_test` on a disposable loopback MongoDB replica set. The configured database was used only for the separate read-only quota audit.
+The Block 3 baseline below used `eventflow_automated_test` on a disposable loopback MongoDB replica set. The configured database was used only for the separate read-only quota audit. See Block 4 for the current verification results.
 
 | Command | Passed | Failed | Exit code |
 |---|---:|---:|---:|
@@ -226,10 +226,48 @@ src/
 ### Known limitations
 
 - Exports are generated within the request. Large rosters with long responses can require more memory and processing time. A selected export accepts up to 5,000 row IDs. Export All and Filtered do not have that selection cap.
-- Guest registration provides an on-screen receipt. Personalized communication, judging execution, rankings, and certificates remain future work.
+- Guest registration provides an on-screen receipt. Block 4 adds optional personalized email confirmation.
 
 ### Next development block
 
-**Participant Communication and Judge Assignment.** Use stable registration IDs and attendee status for recipient and assignment workflows. Keep rubric configuration and evaluation responsibilities in the event workspace.
+**Judging, Rankings, and Certificates.** Implement digital judging execution against event rubrics, score aggregation/rankings, results publication, and certificate generation/distribution (reusing `server/services/emailProvider.js` attachment support).
 
-See [BLOCK_3_IMPLEMENTATION.md](BLOCK_3_IMPLEMENTATION.md) for the mentor report and verification steps.
+---
+
+## 6. Block 4 — Email Automation & Communication
+
+- **Provider.** The Resend adapter handles missing configuration, rate limits, network failures, timeouts, and error redaction. A valid response with a provider message ID records `provider_accepted`. Inbox delivery and bounce tracking would require provider webhooks.
+- **Templates.** Five defaults are seeded once per event. Organizers can create, edit, duplicate, delete, insert placeholders, and preview with sample or participant data. The server rejects unknown placeholders and unsafe HTML patterns. Message bodies render as escaped text.
+- **Registration.** Automatic confirmation is controlled by `Event.autoConfirmEmail` and starts after the registration commits. The receipt JSON remains `{ registrationId }`. The frontend reads the email outcome from the exposed `X-Confirmation-Email-Status` header and displays an email message only for provider acceptance. Registration still returns HTTP 201 when the email fails. Each registration has one confirmation delivery key.
+- **Campaigns.** Event ownership and CSRF protect mutation routes. Test send targets the authenticated organizer's account address. The server resolves active campaign recipients and checks the reviewed count before queuing. Each email has a single recipient. Campaign and delivery creation commit together. The workspace exposes settings, templates, preview, test send, campaign review, progress, recipient status, and retry.
+- **Queue.** Up to three deliveries run concurrently per server process. Signup confirmation can remain pending when those slots are occupied. Startup and periodic recovery resume pending jobs and flag stale in-flight sends for review. Manual retry uses the same per-delivery key, skips accepted deliveries, and caps attempts at five. Uncertain attempts stop being eligible for retry after 23 hours, within Resend's 24-hour idempotency window. [Resend idempotency documentation](https://resend.com/docs/dashboard/emails/idempotency-keys)
+
+### Verification
+
+The initial full run reported one failure in `registration.test.js` at the guest receipt key assertion. The handoff implementation unconditionally added `confirmationEmailStatus` to the receipt JSON. The guest still received HTTP 201. The response-header fix preserves the original assertion, and the email tests verify the outcome through that header.
+
+| Command or check | Result |
+|---|---|
+| `npm.cmd test` | 109 passed, 0 failed |
+| `npm.cmd run test:emails` | 10 passed, 0 failed, included in the full-suite total |
+| `npm.cmd run build` | Passed. Vite warned that the main JavaScript chunk exceeds 500 kB after minification. |
+| Server startup with blank Resend configuration | Started against a disposable replica set. Database health returned HTTP 200. |
+| Headless Chromium smoke with blank Resend configuration | Passed. Checked the warning, auto-confirm toggle, template create/edit/duplicate/delete/apply, placeholder preview, test send error, public receipt, and campaign failure and retry. |
+
+The database suites used a disposable loopback MongoDB replica set. Email tests used a mock transport or mocked Resend HTTP responses. Live provider acceptance, inbox arrival, and bounce reporting were unverified.
+
+### Configure live sending
+
+1. Add a domain you control in Resend, apply its DNS records, and wait for verification. Create a sending API key scoped to that domain. [Verified domains](https://resend.com/docs/dashboard/domains/introduction) · [Resend API keys](https://resend.com/docs/dashboard/api-keys/introduction)
+2. Set `RESEND_API_KEY` and `EMAIL_FROM` in the backend `.env` or deployment secret store. Set `EMAIL_FROM` to an address on the verified domain, for example `EventFlow <noreply@example.com>`. Set optional `EMAIL_REPLY_TO` to a monitored mailbox. Restart the backend.
+3. Use **Send Test** from an organizer account whose mailbox you control. Check both the Resend log and the inbox. Then publish a disposable event and form and exercise confirmation and a one-recipient campaign.
+
+### Manual browser checklist
+
+1. With Resend settings blank, open a disposable event's **Emails** tab and confirm **Provider Not Configured**. Use **Send Test** and check the configuration error. Submit a public registration and confirm the receipt plus the persisted participant row.
+2. Toggle automatic confirmation and reload to check persistence. Edit and duplicate a template, insert a placeholder, preview sample and real participant data, apply it to Compose, then delete the duplicate.
+3. Review all-active, filtered, and individually selected recipients. Cancel a participant and check that the participant is excluded. Submit a campaign for a controlled test recipient and inspect its individual status.
+4. Retry a failed campaign and verify that only eligible failed rows are attempted. With live settings, confirm the UI reports **Provider Accepted** and check actual delivery separately in the mailbox and Resend logs.
+5. Sign in as another organizer and verify that the event and email endpoints deny access.
+
+Live verification requires a Resend sending key, verified sender domain, and controlled mailbox. Automatic confirmations are queued after the registration transaction, so a process interruption between registration commit and email job creation can leave a valid registration without an email job.
