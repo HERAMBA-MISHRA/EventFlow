@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import express from 'express';
 import cookieParser from 'cookie-parser';
-import dotenv from 'dotenv';
+import { requireIsolatedDatabase } from './require-isolated.js';
 import nodemailer from 'nodemailer';
 
-dotenv.config({ quiet: true });
+requireIsolatedDatabase();
 process.env.NODE_ENV = 'test';
 process.env.MONGODB_DB_NAME = 'eventflow_automated_test';
 process.env.TEST_SKIP_RATE_LIMIT = 'true';

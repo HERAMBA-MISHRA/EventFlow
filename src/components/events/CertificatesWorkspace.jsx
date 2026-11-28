@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { request } from '../../api/auth';
 import { post } from '../../api/judging';
@@ -38,12 +38,13 @@ function ToggleList({ title, rows, selected, update }) {
   </fieldset>;
 }
 
-function CertificatePreview({ event, template }) {
+function CertificatePreview({ event, template, busy, onDownload }) {
   const [winner, setWinner] = useState(false);
   return <div className="space-y-2">
     <label className="flex items-center gap-2"><input type="checkbox" checked={winner} onChange={(e) => setWinner(e.target.checked)} /> Preview winner layout</label>
-    <div className={'space-y-2 break-words rounded-xl border-4 border-double p-6 text-center sm:p-10 ' + (winner ? 'border-amber-500 bg-amber-50' : 'border-[#E64B24] bg-[#FCFAF8]')}>
-      <img src="/brand/eventflow-icon.png" className="mx-auto h-9" alt="" />
+    <div className={'space-y-2 break-words rounded-xl border-4 border-double p-6 text-center sm:p-10 ' + (winner ? 'border-amber-500 bg-amber-50' : 'border-[#E64B24] bg-brand-bg')}>
+      <img src={template.logo ? 'data:image/jpeg;base64,' + template.logo : '/brand/eventflow-icon.png'} className="mx-auto h-9 max-w-full object-contain" alt="" />
+      <p className="font-bold uppercase">Preview ? sample only</p>
       <p>{template.issuer}</p>
       <h4 className="font-display text-xl font-bold sm:text-3xl">{winner ? 'Certificate of Achievement' : 'Certificate of Participation'}</h4>
       <p>Presented to</p>
@@ -53,6 +54,7 @@ function CertificatePreview({ event, template }) {
       <p>{winner && 'Rank 1 · '}{date(event.startDate)}</p>
       <p>{template.signatory || template.issuer}</p>
     </div>
+    <Button variant="secondary" disabled={busy} onClick={() => onDownload(winner)}>Download preview PDF</Button>
   </div>;
 }
 
@@ -75,7 +77,7 @@ export default function CertificatesWorkspace({ event }) {
     refresh().then((result) => {
       if (active) {
         const issued = new Set(result.certificates.map(({ registrationId }) => registrationId));
-        setPeople(result.participants.filter(({ id }) => !issued.has(id)).map(({ id }) => id));
+        setPeople(result.participants.filter(({ id }) => !issued.has(id)).slice(0, 250).map(({ id }) => id));
       }
     }).catch((error) => { if (active) setError(error.message); });
     return () => { active = false; };
@@ -130,14 +132,32 @@ export default function CertificatesWorkspace({ event }) {
             <input className={field} required={key !== 'signatory'} maxLength={maxLength} value={config[key]} onChange={(e) => setConfig({ ...config, [key]: e.target.value })} />
           </label>)}
         </div>
+        <label className="block">Organization logo (JPEG, up to 42 KB and 600 ? 600 px)
+          <input className={field} type="file" accept="image/jpeg" disabled={busy} onChange={(event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (file.type !== 'image/jpeg' || file.size > 42000) {
+              setError('Select a JPEG no larger than 42 KB.');
+              event.target.value = '';
+              return;
+            }
+            setError('');
+            const reader = new FileReader();
+            reader.onload = () => setConfig((previous) => ({ ...previous, logo: String(reader.result).split(',')[1] }));
+            reader.onerror = () => setError('The selected logo could not be read.');
+            reader.readAsDataURL(file);
+          }} />
+        </label>
+        {config.logo && <Button variant="secondary" disabled={busy} onClick={() => setConfig({ ...config, logo: '' })}>Remove logo</Button>}
         <Button type="submit" disabled={busy}>Save template</Button>
       </form>
-      <CertificatePreview event={event} template={config} />
+      <CertificatePreview event={event} template={config} busy={busy} onDownload={(winner) =>
+        act('Preparing preview?', () => download(path + '/preview', 'eventflow-certificate-preview.pdf', post({ winner, template: config })), 'Preview downloaded.')} />
       <div className="space-y-2 border-t pt-4">
         <ToggleList title="Eligible participants" selected={people} update={setPeople} rows={data.participants.filter(({ id }) => !issuedRegistrations.has(id))} />
         {data.reason && <p>{data.reason}</p>}
-        <p>Generation uses the saved template and locks the issued details.</p>
-        <Button disabled={busy || Boolean(data.reason) || !people.length} onClick={() => {
+        <p>Generation uses the saved template and locks the issued details. Select up to 250 participants per batch.</p>
+        <Button disabled={busy || Boolean(data.reason) || !people.length || people.length > 250} onClick={() => {
           if (window.confirm('Issue permanent certificates to the selected participants?')) act('Generating certificate records…',
             () => request(path + '/issue', post({ confirm: true, participants: people })), ({ issued }) => issued + ' certificates issued.');
         }}>Generate certificates</Button>
@@ -146,7 +166,7 @@ export default function CertificatesWorkspace({ event }) {
         <h4 className="font-bold">Issued certificates ({data.certificates.length})</h4>
         {!data.certificates.length && <p>No certificates issued yet.</p>}
         {data.certificates.length > 0 && <>
-          <ToggleList title="Certificate recipients" selected={selected} update={setSelected} rows={data.certificates.map((row) => ({ ...row, id: row.publicId }))} />
+          <ToggleList title="Certificate recipients" selected={selected} update={setSelected} rows={data.certificates.filter(({ status }) => status !== 'revoked').map((row) => ({ ...row, id: row.publicId }))} />
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" disabled={busy} onClick={() => act('Preparing ZIP…', () => download(path + '/zip', 'eventflow-certificates.zip'), 'ZIP downloaded.')}>Download ZIP</Button>
             <Button variant="secondary" disabled={busy || !selected.length} onClick={() => askEmail(false)}>Email selected</Button>
@@ -174,28 +194,53 @@ export default function CertificatesWorkspace({ event }) {
 
 export function CertificateVerificationPage() {
   const { publicId } = useParams();
+  const navigate = useNavigate();
+  const [lookup, setLookup] = useState(publicId ?? '');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
     setData(null);
     setError('');
+    setLookup(publicId ?? '');
+    if (!publicId) return undefined;
+    if (!/^[a-f0-9]{48}$/.test(publicId)) {
+      setError('Enter a 48-character credential ID.');
+      return undefined;
+    }
     request('/api/certificates/verify/' + encodeURIComponent(publicId)).then((value) => { if (active) setData(value); })
-      .catch((error) => { if (active) setError(error.status === 400 || error.status === 404 ? 'Certificate not found.' : error.message); });
+      .catch((failure) => {
+        if (active) setError(failure.status === 404 ? 'No credential matches this ID.' :
+          failure.status >= 500 ? 'Verification is temporarily unavailable.' : failure.message);
+      });
     return () => { active = false; };
   }, [publicId]);
-  return <main className="mx-auto max-w-2xl p-5 text-[#091B39]"><section className={panel}>
-    <h1 className="text-2xl font-bold">Certificate verification</h1>
+  return <main className="mx-auto max-w-2xl p-5"><section className={panel}>
+    <h1 className="text-2xl font-bold">EventFlow Verify</h1>
+    <p>Digital Credential Verification</p>
+    <form className="space-y-2" onSubmit={(event) => {
+      event.preventDefault();
+      navigate('/verify/' + encodeURIComponent(lookup.trim().toLowerCase()));
+    }}>
+      <label className="block">Credential ID<input className={field} value={lookup} onChange={(event) => setLookup(event.target.value)} required maxLength={48} /></label>
+      <Button type="submit">Look up credential</Button>
+    </form>
     <WorkflowFeedback error={error} />
-    {!data && !error && <p role="status">Verifying certificate…</p>}
+    {publicId && !data && !error && <p role="status">Verifying credential?</p>}
     {data && <>
-      <p role="status" className="font-semibold text-emerald-700">Valid certificate</p>
-      <dl className="grid grid-cols-[auto_1fr] gap-2">
-        <dt>Participant</dt><dd className="font-semibold">{data.name}</dd>
+      <p role="status" className="font-semibold">{data.status === 'revoked' ? 'Revoked credential' : 'Verified issuance record ? Valid'}</p>
+      <p>{data.status === 'revoked' ? 'This issuance record is retained. The credential is no longer valid.' :
+        'These details match an issuance record maintained by EventFlow. The issuing organization is responsible for the underlying claims.'}</p>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 break-words">
+        <dt>Recipient</dt><dd className="font-semibold">{data.name}</dd>
         <dt>Event</dt><dd>{data.eventName}</dd>
-        <dt>Certificate</dt><dd>{data.type}{data.rank && ' · Rank ' + data.rank}</dd>
-        <dt>Issuer</dt><dd>{data.issuer}</dd>
+        <dt>Event date</dt><dd>{date(data.eventDate)}</dd>
+        <dt>Certificate</dt><dd>{data.type}{data.rank && ' ? Rank ' + data.rank}</dd>
+        <dt>Achievement</dt><dd>{data.achievement}</dd>
+        <dt>Issuing organization</dt><dd>{data.issuer}</dd>
         <dt>Issued</dt><dd>{date(data.issuedAt)}</dd>
+        <dt>Credential ID</dt><dd className="break-all">{data.publicId}</dd>
+        {data.revokedAt && <><dt>Revoked</dt><dd>{date(data.revokedAt)}</dd></>}
       </dl>
     </>}
   </section></main>;
@@ -217,7 +262,7 @@ export function CertificateClaimPage() {
     } catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
-  return <main className="mx-auto max-w-2xl p-5 text-[#091B39]"><section className={panel}>
+  return <main className="mx-auto max-w-2xl p-5 text-brand-text"><section className={panel}>
     <h1 className="text-2xl font-bold">Claim your certificate</h1>
     <WorkflowFeedback error={error} />
     {isLoading ? <p>Checking your session…</p> : !id || !code ? <p>Open the claim link from your certificate email.</p> :
@@ -237,12 +282,12 @@ export function ParticipantCertificates({ certificates, error, loading }) {
     finally { setBusy(false); }
   }
   return <section id="certificates" className={panel}>
-    <h3 className="text-lg font-bold">My Verified Certificates</h3>
+    <h3 className="text-lg font-bold">My Certificates</h3>
     <WorkflowFeedback error={error || downloadError} />
     {loading && <p role="status">Loading your certificates…</p>}
     {!loading && !error && !certificates.length && <p>No claimed certificates. Open the claim link from your certificate email to add one.</p>}
     {certificates.map((row) => <div key={row.publicId} className="space-y-2 rounded-xl border p-3">
-      <strong>{row.eventName}</strong><p>{row.type}{row.rank && ' · Rank ' + row.rank} · {date(row.issuedAt)}</p>
+      <strong>{row.eventName}</strong><p>{row.status === 'revoked' && 'Revoked ? '}{row.type}{row.rank && ' · Rank ' + row.rank} · {date(row.issuedAt)}</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={busy} onClick={() => getPdf(row.publicId)}>Download PDF</Button>
         <Button size="sm" variant="secondary" to={'/verify/' + row.publicId}>Verify</Button>

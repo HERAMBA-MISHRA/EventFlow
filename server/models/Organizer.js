@@ -48,6 +48,9 @@ const organizerSchema = new mongoose.Schema(
       maxlength: [500, 'Suspension reason cannot exceed 500 characters'],
       default: null,
     },
+    registrationClaimHash: { type: String, select: false },
+    registrationClaimExpiresAt: { type: Date, select: false },
+    registrationClaimSentAt: { type: Date, select: false },
     sessionVersion: {
       type: Number,
       default: 0,

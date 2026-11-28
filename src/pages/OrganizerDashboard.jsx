@@ -120,7 +120,7 @@ export function OrganizerDashboard() {
             </div>
             <button
               onClick={loadEvents}
-              className="px-3 py-1 bg-white border border-rose-300 rounded-lg text-xs font-semibold hover:bg-rose-100 transition-colors cursor-pointer"
+              className="px-3 py-1 bg-brand-surface border border-rose-300 rounded-lg text-xs font-semibold hover:bg-rose-100 transition-colors cursor-pointer"
             >
               Retry
             </button>
@@ -128,7 +128,7 @@ export function OrganizerDashboard() {
         )}
 
         {/* Welcome & Quota Banner */}
-        <div className="p-8 sm:p-10 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs relative overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="p-8 sm:p-10 bg-brand-surface rounded-3xl border border-brand-border shadow-xs relative overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="relative z-10 max-w-xl space-y-3">
             <div className="flex items-center gap-2 flex-wrap">
               <Badge variant="orange" size="sm">
@@ -143,23 +143,23 @@ export function OrganizerDashboard() {
               </Badge>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#091B39] tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-brand-text tracking-tight">
               Welcome, {user?.name || 'Organizer'}!
             </h2>
 
-            <p className="text-sm text-[#414755] leading-relaxed">
+            <p className="text-sm text-brand-muted leading-relaxed">
               Your organizer workspace is active. Manage up to 5 concurrent event lifecycles, customize attendee registration forms, and evaluate team submissions with live judging rubrics.
             </p>
 
             {/* Quota Progress Bar */}
             <div className="pt-2 max-w-md">
-              <div className="flex items-center justify-between text-xs text-[#414755] mb-1 font-semibold">
+              <div className="flex items-center justify-between text-xs text-brand-muted mb-1 font-semibold">
                 <span>Account Event Allocation</span>
-                <span className={isAtLimit ? 'text-[#C33E25] font-bold' : 'text-[#091B39]'}>
+                <span className={isAtLimit ? 'text-[#C33E25] font-bold' : 'text-brand-text'}>
                   {quota.remaining} slot{quota.remaining === 1 ? '' : 's'} remaining
                 </span>
               </div>
-              <div className="w-full h-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-full overflow-hidden">
+              <div className="w-full h-2.5 bg-brand-bg border border-brand-border rounded-full overflow-hidden">
                 <div
                   className={`h-full transition-all duration-500 rounded-full ${
                     isAtLimit ? 'bg-[#C33E25]' : 'bg-[#E64B24]'
@@ -203,18 +203,18 @@ export function OrganizerDashboard() {
             return (
               <div
                 key={stat.title}
-                className="p-6 bg-white rounded-2xl border border-[#EBE6E2] shadow-xs space-y-2 hover:border-[#DDD7D1] transition-all"
+                className="p-6 bg-brand-surface rounded-2xl border border-brand-border shadow-xs space-y-2 hover:border-brand-outline transition-all"
               >
-                <div className="flex items-center justify-between text-[#414755]">
+                <div className="flex items-center justify-between text-brand-muted">
                   <span className="text-xs font-bold uppercase tracking-wider">{stat.title}</span>
-                  <div className="w-8 h-8 rounded-lg bg-[#FCFAF8] border border-[#EBE6E2] flex items-center justify-center text-[#E64B24]">
+                  <div className="w-8 h-8 rounded-lg bg-brand-bg border border-brand-border flex items-center justify-center text-brand-accent">
                     <Icon className="w-4 h-4" />
                   </div>
                 </div>
-                <div className="text-3xl font-extrabold text-[#091B39] font-mono tracking-tight">
+                <div className="text-3xl font-extrabold text-brand-text font-mono tracking-tight">
                   {loading ? '—' : stat.value}
                 </div>
-                <p className="text-xs text-[#414755]">{stat.sub}</p>
+                <p className="text-xs text-brand-muted">{stat.sub}</p>
               </div>
             );
           })}
@@ -224,11 +224,11 @@ export function OrganizerDashboard() {
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-lg font-bold text-[#091B39] flex items-center gap-2">
-                <FolderKanban className="w-5 h-5 text-[#E64B24]" />
+              <h3 className="text-lg font-bold text-brand-text flex items-center gap-2">
+                <FolderKanban className="w-5 h-5 text-brand-accent" />
                 Managed Events ({events.length} / {quota.max})
               </h3>
-              <p className="text-xs text-[#414755]">
+              <p className="text-xs text-brand-muted">
                 Select an event to configure forms, inspect participant submissions, or manage evaluations.
               </p>
             </div>
@@ -249,21 +249,21 @@ export function OrganizerDashboard() {
           {events.length > 0 && (
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <div className="relative flex-1 max-w-sm">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#414755]" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-brand-muted" />
                 <input
                   type="text"
                   aria-label="Search events"
                   placeholder="Search by title, type or description..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-sm text-[#091B39] placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all"
+                  className="w-full pl-9 pr-4 py-2.5 bg-brand-bg border border-brand-border rounded-xl text-sm text-brand-text placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all"
                 />
               </div>
               <select
                 aria-label="Filter events by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-sm text-[#091B39] focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all cursor-pointer"
+                className="px-4 py-2.5 bg-brand-bg border border-brand-border rounded-xl text-sm text-brand-text focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all cursor-pointer"
               >
                 <option value="">All Statuses</option>
                 <option value="draft">Draft</option>
@@ -275,19 +275,19 @@ export function OrganizerDashboard() {
           )}
 
           {loading ? (
-            <div className="p-16 bg-white rounded-3xl border border-[#EBE6E2] flex flex-col items-center justify-center text-center space-y-3">
-              <Loader2 className="w-8 h-8 text-[#E64B24] animate-spin" />
-              <p className="text-sm font-medium text-[#414755]">Loading organizer workspace events...</p>
+            <div className="p-16 bg-brand-surface rounded-3xl border border-brand-border flex flex-col items-center justify-center text-center space-y-3">
+              <Loader2 className="w-8 h-8 text-brand-accent animate-spin" />
+              <p className="text-sm font-medium text-brand-muted">Loading organizer workspace events...</p>
             </div>
           ) : error ? null : events.length === 0 ? (
             /* Genuine Empty State */
-            <div className="p-12 sm:p-16 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs text-center space-y-5">
-              <div className="w-16 h-16 mx-auto rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] flex items-center justify-center text-[#E64B24] shadow-xs">
+            <div className="p-12 sm:p-16 bg-brand-surface rounded-3xl border border-brand-border shadow-xs text-center space-y-5">
+              <div className="w-16 h-16 mx-auto rounded-2xl bg-brand-bg border border-brand-border flex items-center justify-center text-brand-accent shadow-xs">
                 <Calendar className="w-8 h-8" />
               </div>
               <div className="max-w-md mx-auto space-y-2">
-                <h4 className="text-xl font-bold text-[#091B39]">No Events Created Yet</h4>
-                <p className="text-sm text-[#414755] leading-relaxed">
+                <h4 className="text-xl font-bold text-brand-text">No Events Created Yet</h4>
+                <p className="text-sm text-brand-muted leading-relaxed">
                   Your workspace is ready. You have {quota.remaining} of {quota.max} available event slots. Launch your first hackathon, coding contest, or workshop to begin collecting registrations.
                 </p>
               </div>
@@ -305,19 +305,19 @@ export function OrganizerDashboard() {
             </div>
           ) : filteredEvents.length === 0 ? (
             /* No results for current filters */
-            <div className="p-12 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs text-center space-y-4">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] flex items-center justify-center text-[#414755]">
+            <div className="p-12 bg-brand-surface rounded-3xl border border-brand-border shadow-xs text-center space-y-4">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-brand-bg border border-brand-border flex items-center justify-center text-brand-muted">
                 <Search className="w-7 h-7" />
               </div>
               <div className="max-w-md mx-auto space-y-2">
-                <h4 className="text-lg font-bold text-[#091B39]">No Matching Events</h4>
-                <p className="text-sm text-[#414755] leading-relaxed">
+                <h4 className="text-lg font-bold text-brand-text">No Matching Events</h4>
+                <p className="text-sm text-brand-muted leading-relaxed">
                   No events match your current search or filter. Try adjusting your criteria.
                 </p>
               </div>
               <button
                 onClick={() => { setSearchTerm(''); setStatusFilter(''); }}
-                className="px-4 py-2 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs font-bold text-[#091B39] hover:border-[#E64B24]/30 hover:text-[#E64B24] transition-all cursor-pointer"
+                className="px-4 py-2 bg-brand-bg border border-brand-border rounded-xl text-xs font-bold text-brand-text hover:border-[#E64B24]/30 hover:text-brand-accent transition-all cursor-pointer"
               >
                 Clear Filters
               </button>
@@ -348,7 +348,7 @@ export function OrganizerDashboard() {
                 return (
                   <div
                     key={event._id}
-                    className="bg-white rounded-3xl border border-[#EBE6E2] p-6 shadow-xs hover:shadow-md hover:border-[#DDD7D1] transition-all flex flex-col justify-between space-y-5 group"
+                    className="bg-brand-surface rounded-3xl border border-brand-border p-6 shadow-xs hover:shadow-md hover:border-brand-outline transition-all flex flex-col justify-between space-y-5 group"
                   >
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
@@ -360,29 +360,29 @@ export function OrganizerDashboard() {
                         </Badge>
                       </div>
 
-                      <h4 className="text-lg font-bold text-[#091B39] group-hover:text-[#E64B24] transition-colors line-clamp-1">
+                      <h4 className="text-lg font-bold text-brand-text group-hover:text-brand-accent transition-colors line-clamp-1">
                         {event.title}
                       </h4>
 
-                      <p className="text-xs text-[#414755] line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-brand-muted line-clamp-2 leading-relaxed">
                         {event.description}
                       </p>
 
-                      <div className="space-y-1.5 pt-2 border-t border-[#FCFAF8] text-xs text-[#414755]">
+                      <div className="space-y-1.5 pt-2 border-t border-[#FCFAF8] text-xs text-brand-muted">
                         <div className="flex items-center gap-2">
-                          <Clock className="w-3.5 h-3.5 text-[#E64B24] shrink-0" />
+                          <Clock className="w-3.5 h-3.5 text-brand-accent shrink-0" />
                           <span>
                             {startDateFormatted} — {endDateFormatted}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <MapPin className="w-3.5 h-3.5 text-[#E64B24] shrink-0" />
+                          <MapPin className="w-3.5 h-3.5 text-brand-accent shrink-0" />
                           <span className="capitalize truncate">
                             {event.locationType}: {event.venueOrLink}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Users className="w-3.5 h-3.5 text-[#E64B24] shrink-0" />
+                          <Users className="w-3.5 h-3.5 text-brand-accent shrink-0" />
                           <span>
                             {event.registrationCount || 0} / {event.capacity} registered
                           </span>
@@ -393,7 +393,7 @@ export function OrganizerDashboard() {
                     <div className="pt-2">
                       <Link
                         to={`/events/${event._id}`}
-                        className="w-full py-2.5 px-4 bg-[#FCFAF8] hover:bg-[#E64B24]/10 border border-[#EBE6E2] hover:border-[#E64B24]/30 rounded-xl text-xs font-bold text-[#091B39] hover:text-[#E64B24] flex items-center justify-center gap-1.5 transition-all"
+                        className="w-full py-2.5 px-4 bg-brand-bg hover:bg-[#E64B24]/10 border border-brand-border hover:border-[#E64B24]/30 rounded-xl text-xs font-bold text-brand-text hover:text-brand-accent flex items-center justify-center gap-1.5 transition-all"
                       >
                         <span>Open Workspace</span>
                         <ChevronRight className="w-3.5 h-3.5" />

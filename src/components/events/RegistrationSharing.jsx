@@ -25,15 +25,15 @@ export function RegistrationSharing({ event }) {
   const published = event.formPublished && event.status === 'published';
 
   return (
-    <section className="space-y-3 rounded-3xl border border-[#EBE6E2] bg-white p-5 text-sm sm:p-8">
-      <h3 className="text-lg font-bold text-[#091B39]">Share Registration</h3>
-      <p className={reason ? 'text-[#414755]' : 'font-semibold text-emerald-800'}>
+    <section className="space-y-3 rounded-3xl border border-brand-border bg-brand-surface p-5 text-sm sm:p-8">
+      <h3 className="text-lg font-bold text-brand-text">Share Registration</h3>
+      <p className={reason ? 'text-brand-muted' : 'font-semibold text-emerald-800'}>
         {reason ? `Not accepting registrations. ${reason}` : 'Accepting registrations'}
       </p>
       <label className="block space-y-1">
         <span className="font-semibold">{local ? 'Local testing link' : 'Registration link'}</span>
         <input readOnly value={link.href} onFocus={(e) => e.currentTarget.select()}
-          className="w-full rounded-xl border border-[#EBE6E2] bg-[#FCFAF8] p-3" />
+          className="w-full rounded-xl border border-brand-border bg-brand-bg p-3" />
       </label>
       {local && <p>This URL is for testing on this device. Configure a deployed app URL before sharing externally.</p>}
       <div className="flex flex-wrap gap-2">

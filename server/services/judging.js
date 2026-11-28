@@ -12,11 +12,29 @@ export function prepareRubric(criteria, confirm = false) {
   if (new Set(result.map(({ id }) => id)).size !== result.length) {
     fail(400, 'INVALID_RUBRIC', 'Criterion identifiers must be unique.');
   }
-  if (confirm && (!result.length || result.some(({ weight, maxScore, name }) =>
-    !name || !Number.isFinite(maxScore) || maxScore <= 0 || !Number.isFinite(weight) ||
-    weight < 0 || weight > 100 || Math.abs(weight * 100 - Math.round(weight * 100)) > 1e-8) ||
-    result.reduce((sum, { weight }) => sum + Math.round(weight * 100), 0) !== 10000)) {
-    fail(409, 'INVALID_RUBRIC', 'Confirm a rubric with positive maximum marks and weights totaling 100% (up to two decimals).');
+  if (confirm) {
+    if (!result.length || result.some(({ name, maxScore }) => !name || !Number.isFinite(maxScore) || maxScore <= 0)) {
+      fail(409, 'INVALID_RUBRIC', 'Save at least one named criterion with positive maximum marks.');
+    }
+    const entered = result.map(({ weight }) => weight).filter((weight) => weight != null);
+    if (entered.some((weight) => !Number.isFinite(weight) || weight < 0 || weight > 100)) {
+      fail(409, 'INVALID_RUBRIC', 'Enter weights from zero to 100, or leave them blank.');
+    }
+    const defaultWeight = entered.length ? entered.reduce((sum, weight) => sum + weight, 0) / entered.length : 1;
+    const weights = result.map(({ weight }) => weight ?? defaultWeight);
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    if (total <= 0) fail(409, 'INVALID_RUBRIC', 'Enter at least one positive weight, or leave weights blank for equal weighting.');
+    const shares = weights.map((weight) => weight / total * 10000);
+    const units = shares.map(Math.floor);
+    const byRemainder = shares.map((_, index) => index)
+      .sort((a, b) => (shares[b] - units[b]) - (shares[a] - units[a]));
+    const remaining = 10000 - units.reduce((sum, value) => sum + value, 0);
+    for (const index of byRemainder.slice(0, remaining)) units[index]++;
+    const largest = units.indexOf(Math.max(...units));
+    for (const [index, value] of units.entries()) {
+      if (!value && weights[index] > 0) { units[index] = 1; units[largest]--; }
+    }
+    result.forEach((criterion, index) => { criterion.weight = units[index] / 100; });
   }
   return result;
 }
@@ -42,8 +60,9 @@ export function publicAppUrl(path) {
   let url;
   try { url = new URL(origin || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173')); }
   catch { fail(503, 'PUBLIC_URL_REQUIRED', 'Configure PUBLIC_APP_URL before sharing links.'); }
-  if (url.username || url.password || !['http:', 'https:'].includes(url.protocol) ||
-      (process.env.NODE_ENV === 'production' && url.protocol !== 'https:')) {
+  if (url.username || url.password || url.pathname !== '/' || url.search || url.hash || !['http:', 'https:'].includes(url.protocol) ||
+      (process.env.NODE_ENV === 'production' && (url.protocol !== 'https:' ||
+        /^(localhost|.*\.localhost|127\.|0\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[)|\.local$|\.code\.run$/i.test(url.hostname) || !url.hostname.includes('.')))) {
     fail(503, 'PUBLIC_URL_REQUIRED', 'Configure a valid public application origin.');
   }
   return new URL(path, url.origin);

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Mail } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 export function Footer() {
   const quickLinks = [
@@ -15,8 +16,8 @@ export function Footer() {
     { name: 'Participant Database', href: '#features' },
     { name: 'Automated Email Broadcasts', href: '#features' },
     { name: 'Digital Judge Rubrics', href: '#features' },
-    { name: 'Consensus Leaderboard', href: '#features' },
-    { name: 'Tamper-Proof Certificates', href: '#features' },
+    { name: 'Published Rankings', href: '#features' },
+    { name: 'Credential Verification', href: '#features' },
   ];
 
   const eventTypesLinks = [
@@ -43,17 +44,17 @@ export function Footer() {
   };
 
   return (
-    <footer className="bg-white border-t border-[#EBE6E2] pt-20 pb-12 text-[#414755] relative overflow-hidden">
+    <footer className="bg-brand-surface border-t border-brand-border pt-20 pb-12 text-brand-muted relative overflow-hidden">
       
       {/* Massive Subtle Background Brand Watermark */}
-      <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 text-[140px] sm:text-[220px] lg:text-[280px] font-display font-black text-[#091B39]/[0.02] tracking-tighter select-none pointer-events-none whitespace-nowrap">
+      <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 text-[140px] sm:text-[220px] lg:text-[280px] font-display font-black text-brand-text/[0.02] tracking-tighter select-none pointer-events-none whitespace-nowrap">
         EVENTFLOW
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* Main Columns Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12 lg:gap-8 pb-16 border-b border-[#EBE6E2]">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12 lg:gap-8 pb-16 border-b border-brand-border">
           
           {/* Brand Info with Official Logo Asset */}
           <div className="lg:col-span-2 space-y-5">
@@ -72,18 +73,20 @@ export function Footer() {
               </div>
             </a>
 
-            <p className="text-sm text-[#414755] leading-relaxed max-w-sm font-normal">
+            <Link className="inline-block text-sm font-semibold underline" to="/verify">Verify a credential</Link>
+
+            <p className="text-sm text-brand-muted leading-relaxed max-w-sm font-normal">
               The creative lifecycle management platform engineered for college conveners, student clubs, and tech societies.
             </p>
 
-            <div className="text-xs font-bold uppercase tracking-widest text-[#A30D3B]">
+            <div className="text-xs font-bold uppercase tracking-widest text-brand-strong">
               "Plan. Conduct. Evaluate. Certify."
             </div>
 
             <div className="pt-2 flex flex-wrap items-center gap-3 text-xs">
-              <div className="flex items-center gap-2 bg-[#FCFAF8] px-3.5 py-2 rounded-xl border border-[#EBE6E2]">
-                <Mail className="w-4 h-4 text-[#E64B24]" />
-                <span className="font-semibold text-[#091B39]">support@eventflow.app</span>
+              <div className="flex items-center gap-2 bg-brand-bg px-3.5 py-2 rounded-xl border border-brand-border">
+                <Mail className="w-4 h-4 text-brand-accent" />
+                <span className="font-semibold text-brand-text">support@eventflow.app</span>
               </div>
               <div className="flex items-center gap-1.5 text-emerald-800 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-200 font-bold">
                 <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
@@ -94,7 +97,7 @@ export function Footer() {
 
           {/* Quick Navigation */}
           <div className="space-y-4">
-            <div className="text-xs font-bold uppercase tracking-widest text-[#091B39]">
+            <div className="text-xs font-bold uppercase tracking-widest text-brand-text">
               Navigation
             </div>
             <ul className="space-y-2.5 text-sm">
@@ -103,7 +106,7 @@ export function Footer() {
                   <a
                     href={item.href}
                     onClick={(e) => handleScrollTo(e, item.href)}
-                    className="hover:text-[#E64B24] transition-colors font-medium"
+                    className="hover:text-brand-accent transition-colors font-medium"
                   >
                     {item.name}
                   </a>
@@ -114,7 +117,7 @@ export function Footer() {
 
           {/* Platform Features */}
           <div className="space-y-4">
-            <div className="text-xs font-bold uppercase tracking-widest text-[#091B39]">
+            <div className="text-xs font-bold uppercase tracking-widest text-brand-text">
               Platform Features
             </div>
             <ul className="space-y-2.5 text-sm">
@@ -123,7 +126,7 @@ export function Footer() {
                   <a
                     href={item.href}
                     onClick={(e) => handleScrollTo(e, item.href)}
-                    className="hover:text-[#E64B24] transition-colors font-medium"
+                    className="hover:text-brand-accent transition-colors font-medium"
                   >
                     {item.name}
                   </a>
@@ -134,7 +137,7 @@ export function Footer() {
 
           {/* Event Solutions */}
           <div className="space-y-4">
-            <div className="text-xs font-bold uppercase tracking-widest text-[#091B39]">
+            <div className="text-xs font-bold uppercase tracking-widest text-brand-text">
               Event Archetypes
             </div>
             <ul className="space-y-2.5 text-sm">
@@ -143,7 +146,7 @@ export function Footer() {
                   <a
                     href={item.href}
                     onClick={(e) => handleScrollTo(e, item.href)}
-                    className="hover:text-[#E64B24] transition-colors font-medium"
+                    className="hover:text-brand-accent transition-colors font-medium"
                   >
                     {item.name}
                   </a>
@@ -155,16 +158,16 @@ export function Footer() {
         </div>
 
         {/* Bottom Sub-Footer */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#414755]">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-brand-muted">
           <div>
             © {new Date().getFullYear()} EventFlow Technologies. All rights reserved.
           </div>
 
           <div className="flex items-center gap-6 font-medium">
-            <span className="hover:text-[#E64B24] cursor-pointer">Privacy Policy</span>
-            <span className="hover:text-[#E64B24] cursor-pointer">Terms of Service</span>
-            <span className="hover:text-[#E64B24] cursor-pointer">Security Standards</span>
-            <span className="hover:text-[#E64B24] cursor-pointer">Campus Program</span>
+            <span className="hover:text-brand-accent cursor-pointer">Privacy Policy</span>
+            <span className="hover:text-brand-accent cursor-pointer">Terms of Service</span>
+            <span className="hover:text-brand-accent cursor-pointer">Security Standards</span>
+            <span className="hover:text-brand-accent cursor-pointer">Campus Program</span>
           </div>
         </div>
 

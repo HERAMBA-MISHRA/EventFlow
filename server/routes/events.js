@@ -41,13 +41,15 @@ router.use('/:id/certificates', organizerCertificates);
 
 router.get('/:id/workflow', endpoint(async (req, res) => {
   const event = await ownedEvent(req);
-  const [submitted, certificates] = await Promise.all([
+  const revokedJudges = event.judgeInvitations.filter(({ revokedAt }) => revokedAt).map((judge) => judge.accountId ?? judge._id);
+  const [submitted, certificates, revokedSubmissions] = await Promise.all([
     Evaluation.countDocuments({ eventId: event.id, status: 'submitted' }),
     Certificate.countDocuments({ eventId: event.id }),
+    Evaluation.countDocuments({ eventId: event.id, status: 'submitted', judgeId: { $in: revokedJudges } }),
   ]);
   res.json({
     submitted, certificates, startedAt: event.judgingStartedAt,
-    assigned: event.judgingRoster.length * event.judgeInvitations.filter(({ acceptedAt }) => acceptedAt).length,
+    assigned: revokedSubmissions + event.judgingRoster.length * event.judgeInvitations.filter(({ acceptedAt, linkNonce, revokedAt }) => !revokedAt && (acceptedAt || linkNonce)).length,
     publishedAt: event.publishedResults?.publishedAt,
   });
 }));
@@ -371,8 +373,18 @@ router.delete('/:id', doubleCsrfProtection, async (req, res, next) => {
       if (!(await lockQuota(organizerId, session))) return { forbidden: true };
       const deleted = await Event.findOneAndDelete({ _id: id, organizerId }).session(session);
       if (!deleted) return {};
-      if (await Registration.exists({ eventId: id }).session(session)) {
-        throw new RegistrationError(409, 'EVENT_HAS_REGISTRATIONS', 'Events with registration history cannot be permanently deleted.');
+      const hasCredentials = await Certificate.exists({ eventId: id }).session(session);
+      if (!hasCredentials && await Registration.exists({ eventId: id }).session(session)) {
+        throw new RegistrationError(409, 'EVENT_HAS_REGISTRATIONS', 'Events with registration history and no issued credentials cannot be permanently deleted.');
+      }
+      if (hasCredentials) {
+        const required = ['publicId', 'recipientName', 'eventName', 'issuer', 'wording', 'verificationUrl'];
+        const incomplete = await Certificate.exists({
+          eventId: id,
+          $or: [...required.map((field) => ({ [field]: { $in: [null, ''] } })),
+            { eventDate: null }, { issuedAt: null }],
+        }).session(session);
+        if (incomplete) throw new RegistrationError(409, 'CREDENTIAL_RETENTION_REQUIRED', 'Repair incomplete credential snapshots before deleting this event.');
       }
 
       const used = await Event.countDocuments({ organizerId }).session(session);

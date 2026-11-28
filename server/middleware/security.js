@@ -7,12 +7,16 @@ const IS_PRODUCTION = process.env.NODE_ENV === 'production';
  * Trusted origins for CORS.
  * Disallows wildcard (*) with credentials: true.
  */
-const configuredOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
 const allowedOrigins = [
-  configuredOrigin,
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-].filter(Boolean);
+  process.env.CORS_ORIGIN,
+  process.env.PUBLIC_APP_URL,
+  ...(!IS_PRODUCTION ? ['http://localhost:5173', 'http://127.0.0.1:5173'] : []),
+].filter(Boolean).flatMap((value) => {
+  try {
+    const url = new URL(value);
+    return url.username || url.password || (IS_PRODUCTION && url.protocol !== 'https:') ? [] : [url.origin];
+  } catch { return []; }
+});
 
 export const corsOptions = {
   origin: (origin, callback) => {
@@ -23,7 +27,7 @@ export const corsOptions = {
     if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
-    const error = new Error(`CORS policy violation: origin ${origin} is not allowed.`);
+    const error = new Error('CORS policy violation: this origin is not allowed.');
     error.status = 403;
     return callback(error);
   },
@@ -49,6 +53,7 @@ export const corsMiddleware = cors(corsOptions);
  * Conceals internal stack traces in production while providing actionable errors in dev.
  */
 export const errorHandler = (err, req, res, next) => {
+  if (res.headersSent) return next(err);
   // Catch bad JSON syntax in body
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     return res.status(400).json({

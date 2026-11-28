@@ -7,11 +7,10 @@ import mongoose from 'mongoose';
 export const getSanitizedHost = (uri) => {
   if (!uri) return 'unknown';
   try {
-    const atIndex = uri.indexOf('@');
-    if (atIndex !== -1) {
-      return uri.substring(atIndex + 1).split('?')[0];
-    }
-    return 'masked-host';
+    const authority = uri.split('://')[1]?.split(/[/?#]/)[0] ?? '';
+    const atIndex = authority.lastIndexOf('@');
+    if (atIndex === -1) return 'masked-host';
+    return authority.slice(atIndex + 1).match(/^[0-9A-Za-z.:[\],-]+$/)?.[0] ?? 'masked-host';
   } catch {
     return 'masked-host';
   }
@@ -69,8 +68,7 @@ export const connectDB = async () => {
     console.log(`[MongoDB] Successfully connected to database: ${connection.connection.name || targetDb} on host [${sanitizedHost}]`);
     return connection;
   } catch (error) {
-    console.error(`[MongoDB] Connection error on host [${sanitizedHost}]: ${error.message}`);
-    throw error;
+    throw new Error('MongoDB connection failed. Verify the configured URI, database access and network allowlist.', { cause: error });
   }
 };
 

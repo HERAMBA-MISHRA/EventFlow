@@ -52,10 +52,10 @@ function RegistrationPage({ slug }) {
   };
 
   return (
-    <main className="min-h-screen bg-[#FCFAF8] px-4 py-8 text-[#091B39] sm:py-14">
+    <main className="min-h-screen bg-brand-bg px-4 py-8 text-brand-text sm:py-14">
       <div className="mx-auto max-w-2xl space-y-4">
-        <a href="/" className="inline-block text-sm font-bold text-[#A30D3B]">EventFlow</a>
-        <section className="space-y-4 rounded-3xl border border-[#EBE6E2] border-t-4 border-t-[#E64B24] bg-white p-6 shadow-sm sm:p-8">
+        <a href="/" className="inline-block text-sm font-bold text-brand-strong">EventFlow</a>
+        <section className="space-y-4 rounded-3xl border border-brand-border border-t-4 border-t-[#E64B24] bg-brand-surface p-6 shadow-sm sm:p-8">
           {loadError ? (
             <>
               <h1 className="text-3xl font-bold">Registration unavailable</h1>
@@ -71,9 +71,9 @@ function RegistrationPage({ slug }) {
             <>
               <h1 className="text-3xl font-bold sm:text-4xl">{event.formDetails?.title || event.title}</h1>
               {event.formDetails?.title && event.formDetails.title !== event.title && <p className="text-lg font-medium">{event.title}</p>}
-              <p className="whitespace-pre-wrap text-[#414755]">{event.description}</p>
+              <p className="whitespace-pre-wrap text-brand-muted">{event.description}</p>
               {event.formDetails?.description && <p className="whitespace-pre-wrap">{event.formDetails.description}</p>}
-              <dl className="grid gap-3 rounded-2xl bg-[#FCFAF8] p-4 text-sm sm:grid-cols-2">
+              <dl className="grid gap-3 rounded-2xl bg-brand-bg p-4 text-sm sm:grid-cols-2">
                 <div><dt className="font-semibold">Schedule</dt><dd>{date(event.startDate)} – {date(event.endDate)}</dd></div>
                 <div><dt className="font-semibold">Venue</dt><dd>{event.venue || (event.locationType === 'hybrid' ? 'Hybrid event · Contact the organizer for access details' : 'Online · Contact the organizer for access details')}</dd></div>
                 <div><dt className="font-semibold">Registration deadline</dt><dd>{date(event.registrationDeadline)}</dd></div>
@@ -83,7 +83,7 @@ function RegistrationPage({ slug }) {
           )}
         </section>
         {registrationId && (
-          <section role="status" className="space-y-2 rounded-3xl border border-emerald-200 bg-white p-6">
+          <section role="status" className="space-y-2 rounded-3xl border border-emerald-200 bg-brand-surface p-6">
             <h2 className="text-xl font-bold">You’re registered</h2>
             <p>Your registration ID is <strong className="break-all">{registrationId}</strong>.</p>
             {emailStatus === 'provider_accepted' && (
@@ -92,17 +92,17 @@ function RegistrationPage({ slug }) {
           </section>
         )}
         {event && !event.accepting && !registrationId && (
-          <section role="status" className="rounded-3xl border border-[#EBE6E2] bg-white p-6">
+          <section role="status" className="rounded-3xl border border-brand-border bg-brand-surface p-6">
             <h2 className="text-xl font-bold">Registration closed</h2>
             <p>{event.reason}</p>
           </section>
         )}
         {event?.accepting && !registrationId && (
           <form onSubmit={submit} className="space-y-5">
-            <p className="text-sm text-[#414755]">* Required questions</p>
+            <p className="text-sm text-brand-muted">* Required questions</p>
             <fieldset disabled={saving} className="space-y-3">
               {event.fields.map((field) => (
-                <div key={field.id} className="rounded-2xl border border-[#EBE6E2] bg-white p-5 shadow-xs">
+                <div key={field.id} className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-xs">
                   <RegistrationField field={field} prefix="registration" error={fieldErrors[field.id]} />
                 </div>
               ))}

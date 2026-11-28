@@ -42,10 +42,10 @@ export function PasswordInput({
         autoComplete={autoComplete}
         aria-invalid={hasError || Boolean(error)}
         aria-describedby={describedBy}
-        className={`w-full h-12 px-4 pr-12 text-sm text-[#091B39] bg-white rounded-xl border transition-all duration-200 placeholder:text-[#414755]/40 focus:outline-none disabled:opacity-50 disabled:bg-[#FCFAF8] disabled:cursor-not-allowed ${
+        className={`w-full h-12 px-4 pr-12 text-sm text-brand-text bg-brand-surface rounded-xl border transition-all duration-200 placeholder:text-brand-muted/40 focus:outline-none disabled:opacity-50 disabled:bg-brand-bg disabled:cursor-not-allowed ${
           error || hasError
             ? 'border-[#A30D3B] focus:border-[#A30D3B] focus:ring-2 focus:ring-[#A30D3B]/20'
-            : 'border-[#EBE6E2] hover:border-[#DDD7D1] focus:border-[#E64B24] focus:ring-2 focus:ring-[#E64B24]/20'
+            : 'border-brand-border hover:border-brand-outline focus:border-[#E64B24] focus:ring-2 focus:ring-[#E64B24]/20'
         } ${className}`}
         {...props}
       />
@@ -54,7 +54,7 @@ export function PasswordInput({
         onClick={toggleVisibility}
         disabled={disabled}
         aria-label={showPassword ? 'Hide password' : 'Show password'}
-        className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[#414755] hover:text-[#091B39] focus:outline-none focus:ring-2 focus:ring-[#E64B24]/30 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
+        className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-brand-muted hover:text-brand-text focus:outline-none focus:ring-2 focus:ring-[#E64B24]/30 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
       >
         {showPassword ? (
           <EyeOff className="w-4 h-4 transition-transform duration-200" aria-hidden="true" />

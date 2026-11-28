@@ -2,7 +2,7 @@ import express from 'express';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import cookieParser from 'cookie-parser';
-import dotenv from 'dotenv';
+import { requireIsolatedDatabase } from './require-isolated.js';
 import { connectDB, disconnectDB } from '../config/db.js';
 import Organizer from '../models/Organizer.js';
 import Event from '../models/Event.js';
@@ -15,7 +15,7 @@ import authRouter from '../routes/auth.js';
 import eventsRouter from '../routes/events.js';
 import { mandatoryFields } from '../../shared/registrationForm.js';
 
-dotenv.config();
+requireIsolatedDatabase();
 
 class CookieJar {
   constructor() {

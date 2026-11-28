@@ -178,16 +178,16 @@ export function CreateEventPage() {
     >
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center gap-2 text-sm text-[#414755]">
+        <div className="flex items-center gap-2 text-sm text-brand-muted">
           <Link
             to="/organizer"
-            className="flex items-center gap-1 hover:text-[#E64B24] transition-colors font-medium"
+            className="flex items-center gap-1 hover:text-brand-accent transition-colors font-medium"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Organizer Hub</span>
           </Link>
           <span>/</span>
-          <span className="text-[#091B39] font-semibold">New Event</span>
+          <span className="text-brand-text font-semibold">New Event</span>
         </div>
 
         {/* Error Alert */}
@@ -204,10 +204,10 @@ export function CreateEventPage() {
         {/* Creation Form Card */}
         <form
           onSubmit={handleSubmit}
-          className="bg-white rounded-3xl border border-[#EBE6E2] p-8 sm:p-10 shadow-xs space-y-8"
+          className="bg-brand-surface rounded-3xl border border-brand-border p-8 sm:p-10 shadow-xs space-y-8"
         >
           {/* Header Info */}
-          <div className="border-b border-[#EBE6E2] pb-6">
+          <div className="border-b border-brand-border pb-6">
             <div className="flex items-center gap-2 mb-2">
               <Badge variant="orange" size="sm">
                 Event Setup
@@ -225,8 +225,8 @@ export function CreateEventPage() {
             {quota?.remaining === 0 && (
               <p className="mb-2 text-sm text-rose-700">Delete an existing event to free a slot.</p>
             )}
-            <h3 className="text-2xl font-bold text-[#091B39]">Event Details & Logistics</h3>
-            <p className="text-sm text-[#414755] mt-1">
+            <h3 className="text-2xl font-bold text-brand-text">Event Details & Logistics</h3>
+            <p className="text-sm text-brand-muted mt-1">
               Provide the core information for your event. You will be able to customize the registration form and add judging rubrics in the event workspace.
             </p>
           </div>
@@ -236,7 +236,7 @@ export function CreateEventPage() {
             {/* Title & Type */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="md:col-span-2 space-y-1.5">
-                <label className="block text-xs font-bold text-[#091B39] uppercase tracking-wider">
+                <label className="block text-xs font-bold text-brand-text uppercase tracking-wider">
                   Event Title <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -246,9 +246,9 @@ export function CreateEventPage() {
                   onChange={handleChange}
                   placeholder="e.g. HackPulse 2026: College Innovation Hackathon"
                   maxLength={120}
-                  className={`w-full px-4 py-3 bg-[#FCFAF8] border ${
-                    fieldErrors.title ? 'border-rose-400 bg-rose-50/30' : 'border-[#EBE6E2]'
-                  } rounded-xl text-sm text-[#091B39] placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all`}
+                  className={`w-full px-4 py-3 bg-brand-bg border ${
+                    fieldErrors.title ? 'border-rose-400 bg-rose-50/30' : 'border-brand-border'
+                  } rounded-xl text-sm text-brand-text placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all`}
                 />
                 {fieldErrors.title && (
                   <p className="text-xs text-rose-600 font-medium">{fieldErrors.title}</p>
@@ -256,14 +256,14 @@ export function CreateEventPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-[#091B39] uppercase tracking-wider">
+                <label className="block text-xs font-bold text-brand-text uppercase tracking-wider">
                   Event Type <span className="text-rose-500">*</span>
                 </label>
                 <select
                   name="type"
                   value={formData.type}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-sm text-[#091B39] focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all cursor-pointer"
+                  className="w-full px-4 py-3 bg-brand-bg border border-brand-border rounded-xl text-sm text-brand-text focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all cursor-pointer"
                 >
                   <option value="Hackathon">Hackathon</option>
                   <option value="Coding Contest">Coding Contest</option>
@@ -276,7 +276,7 @@ export function CreateEventPage() {
 
             {/* Description */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[#091B39] uppercase tracking-wider">
+              <label className="block text-xs font-bold text-brand-text uppercase tracking-wider">
                 Event Description <span className="text-rose-500">*</span>
               </label>
               <textarea
@@ -285,9 +285,9 @@ export function CreateEventPage() {
                 value={formData.description}
                 onChange={handleChange}
                 placeholder="Describe your event, themes, problem statements, expected outcomes, and eligibility..."
-                className={`w-full px-4 py-3 bg-[#FCFAF8] border ${
-                  fieldErrors.description ? 'border-rose-400 bg-rose-50/30' : 'border-[#EBE6E2]'
-                } rounded-xl text-sm text-[#091B39] placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all`}
+                className={`w-full px-4 py-3 bg-brand-bg border ${
+                  fieldErrors.description ? 'border-rose-400 bg-rose-50/30' : 'border-brand-border'
+                } rounded-xl text-sm text-brand-text placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all`}
               />
               {fieldErrors.description && (
                 <p className="text-xs text-rose-600 font-medium">{fieldErrors.description}</p>
@@ -297,14 +297,14 @@ export function CreateEventPage() {
             {/* Location & Capacity */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-[#091B39] uppercase tracking-wider">
+                <label className="block text-xs font-bold text-brand-text uppercase tracking-wider">
                   Location Mode <span className="text-rose-500">*</span>
                 </label>
                 <select
                   name="locationType"
                   value={formData.locationType}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-sm text-[#091B39] focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all cursor-pointer"
+                  className="w-full px-4 py-3 bg-brand-bg border border-brand-border rounded-xl text-sm text-brand-text focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all cursor-pointer"
                 >
                   <option value="in-person">In-Person</option>
                   <option value="virtual">Virtual</option>
@@ -313,7 +313,7 @@ export function CreateEventPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-[#091B39] uppercase tracking-wider">
+                <label className="block text-xs font-bold text-brand-text uppercase tracking-wider">
                   Venue or Virtual Link <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -326,9 +326,9 @@ export function CreateEventPage() {
                       ? 'e.g. https://meet.google.com/xyz'
                       : 'e.g. University Main Auditorium'
                   }
-                  className={`w-full px-4 py-3 bg-[#FCFAF8] border ${
-                    fieldErrors.venueOrLink ? 'border-rose-400 bg-rose-50/30' : 'border-[#EBE6E2]'
-                  } rounded-xl text-sm text-[#091B39] placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all`}
+                  className={`w-full px-4 py-3 bg-brand-bg border ${
+                    fieldErrors.venueOrLink ? 'border-rose-400 bg-rose-50/30' : 'border-brand-border'
+                  } rounded-xl text-sm text-brand-text placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all`}
                 />
                 {fieldErrors.venueOrLink && (
                   <p className="text-xs text-rose-600 font-medium">{fieldErrors.venueOrLink}</p>
@@ -336,7 +336,7 @@ export function CreateEventPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-[#091B39] uppercase tracking-wider">
+                <label className="block text-xs font-bold text-brand-text uppercase tracking-wider">
                   Max Capacity <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -346,9 +346,9 @@ export function CreateEventPage() {
                   max={50000}
                   value={formData.capacity}
                   onChange={handleChange}
-                  className={`w-full px-4 py-3 bg-[#FCFAF8] border ${
-                    fieldErrors.capacity ? 'border-rose-400 bg-rose-50/30' : 'border-[#EBE6E2]'
-                  } rounded-xl text-sm text-[#091B39] focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all`}
+                  className={`w-full px-4 py-3 bg-brand-bg border ${
+                    fieldErrors.capacity ? 'border-rose-400 bg-rose-50/30' : 'border-brand-border'
+                  } rounded-xl text-sm text-brand-text focus:outline-none focus:border-[#E64B24] focus:ring-1 focus:ring-[#E64B24] transition-all`}
                 />
                 {fieldErrors.capacity && (
                   <p className="text-xs text-rose-600 font-medium">{fieldErrors.capacity}</p>
@@ -357,15 +357,15 @@ export function CreateEventPage() {
             </div>
 
             {/* Dates: Registration Deadline, Start, End */}
-            <div className="p-6 bg-[#FCFAF8] border border-[#EBE6E2] rounded-2xl space-y-4">
-              <h4 className="text-xs font-bold text-[#091B39] uppercase tracking-wider flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#E64B24]" />
+            <div className="p-6 bg-brand-bg border border-brand-border rounded-2xl space-y-4">
+              <h4 className="text-xs font-bold text-brand-text uppercase tracking-wider flex items-center gap-2">
+                <Clock className="w-4 h-4 text-brand-accent" />
                 Event Schedule & Milestones
               </h4>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#414755]">
+                  <label className="block text-xs font-semibold text-brand-muted">
                     Registration Deadline <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -373,11 +373,11 @@ export function CreateEventPage() {
                     name="registrationDeadline"
                     value={formData.registrationDeadline}
                     onChange={handleChange}
-                    className={`w-full px-3.5 py-2.5 bg-white border ${
+                    className={`w-full px-3.5 py-2.5 bg-brand-surface border ${
                       fieldErrors.registrationDeadline
                         ? 'border-rose-400 bg-rose-50/30'
-                        : 'border-[#EBE6E2]'
-                    } rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-[#E64B24]`}
+                        : 'border-brand-border'
+                    } rounded-xl text-xs text-brand-text focus:outline-none focus:border-[#E64B24]`}
                   />
                   {fieldErrors.registrationDeadline && (
                     <p className="text-xs text-rose-600">{fieldErrors.registrationDeadline}</p>
@@ -385,7 +385,7 @@ export function CreateEventPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#414755]">
+                  <label className="block text-xs font-semibold text-brand-muted">
                     Event Start Time <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -393,9 +393,9 @@ export function CreateEventPage() {
                     name="startDate"
                     value={formData.startDate}
                     onChange={handleChange}
-                    className={`w-full px-3.5 py-2.5 bg-white border ${
-                      fieldErrors.startDate ? 'border-rose-400 bg-rose-50/30' : 'border-[#EBE6E2]'
-                    } rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-[#E64B24]`}
+                    className={`w-full px-3.5 py-2.5 bg-brand-surface border ${
+                      fieldErrors.startDate ? 'border-rose-400 bg-rose-50/30' : 'border-brand-border'
+                    } rounded-xl text-xs text-brand-text focus:outline-none focus:border-[#E64B24]`}
                   />
                   {fieldErrors.startDate && (
                     <p className="text-xs text-rose-600">{fieldErrors.startDate}</p>
@@ -403,7 +403,7 @@ export function CreateEventPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#414755]">
+                  <label className="block text-xs font-semibold text-brand-muted">
                     Event End Time <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -411,9 +411,9 @@ export function CreateEventPage() {
                     name="endDate"
                     value={formData.endDate}
                     onChange={handleChange}
-                    className={`w-full px-3.5 py-2.5 bg-white border ${
-                      fieldErrors.endDate ? 'border-rose-400 bg-rose-50/30' : 'border-[#EBE6E2]'
-                    } rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-[#E64B24]`}
+                    className={`w-full px-3.5 py-2.5 bg-brand-surface border ${
+                      fieldErrors.endDate ? 'border-rose-400 bg-rose-50/30' : 'border-brand-border'
+                    } rounded-xl text-xs text-brand-text focus:outline-none focus:border-[#E64B24]`}
                   />
                   {fieldErrors.endDate && (
                     <p className="text-xs text-rose-600">{fieldErrors.endDate}</p>
@@ -424,10 +424,10 @@ export function CreateEventPage() {
           </div>
 
           {/* Form Actions */}
-          <div className="border-t border-[#EBE6E2] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="border-t border-brand-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
             <Link
               to="/organizer"
-              className="text-xs font-bold text-[#414755] hover:text-[#091B39] transition-colors"
+              className="text-xs font-bold text-brand-muted hover:text-brand-text transition-colors"
             >
               Cancel and discard
             </Link>

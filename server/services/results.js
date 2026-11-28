@@ -7,14 +7,15 @@ export function sameMembers(left, right) {
 }
 
 export function rankEvaluations(roster, judges, submitted, decisions) {
-  const judgeNames = new Map(judges.filter(({ acceptedAt }) => acceptedAt).map(({ accountId, name }) => [String(accountId), name]));
+  const judgeNames = new Map(judges.filter(({ acceptedAt, linkNonce }) => acceptedAt || linkNonce).map((judge) => [String(judge.accountId ?? judge._id), judge]));
+  const required = [...judgeNames.values()].filter(({ revokedAt }) => !revokedAt).length;
   const byParticipant = new Map();
   for (const row of submitted) {
-    const name = judgeNames.get(String(row.judgeId));
-    if (!name || row.status !== 'submitted') continue;
+    const judge = judgeNames.get(String(row.judgeId));
+    if (!judge || row.status !== 'submitted') continue;
     const key = String(row.registrationId);
     const entries = byParticipant.get(key) ?? [];
-    entries.push({ judge: name, total: row.total, marks: row.marks, notes: row.notes });
+    entries.push({ judge: judge.name, revoked: Boolean(judge.revokedAt), total: row.total, marks: row.marks, notes: row.notes });
     byParticipant.set(key, entries);
   }
   const rows = roster.map(({ registrationId, name }) => {
@@ -22,7 +23,7 @@ export function rankEvaluations(roster, judges, submitted, decisions) {
     const score = evaluations.length ? evaluations.reduce((sum, row) => sum + row.total, 0) / evaluations.length : null;
     return { registrationId: String(registrationId), name, score, completed: evaluations.length, evaluations };
   });
-  const complete = rows.length > 0 && judgeNames.size > 0 && rows.every(({ completed }) => completed === judgeNames.size);
+  const complete = rows.length > 0 && rows.every(({ evaluations }) => evaluations.length > 0 && evaluations.filter(({ revoked }) => !revoked).length === required);
   const groups = new Map();
   for (const row of rows.filter(({ score }) => score !== null)) {
     const key = scoreKey(row.score);
@@ -49,7 +50,7 @@ export function rankEvaluations(roster, judges, submitted, decisions) {
     })));
   }
   ranked.push(...rows.filter(({ score }) => score === null).map((row) => ({ ...row, rank: null, tied: false })));
-  return { rows: ranked, complete, requiredJudges: judgeNames.size, ties };
+  return { rows: ranked, complete, requiredJudges: required, ties };
 }
 
 export async function eventRankings(event) {

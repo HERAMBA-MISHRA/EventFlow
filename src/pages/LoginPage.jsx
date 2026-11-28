@@ -170,21 +170,21 @@ export function LoginPage() {
         subtitle={`Signed in as ${user.name} (${user.role})`}
         isSignup={false}
       >
-        <div className="p-6 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs text-left space-y-5 animate-in fade-in-50 duration-200">
+        <div className="p-6 bg-brand-surface rounded-3xl border border-brand-border shadow-xs text-left space-y-5 animate-in fade-in-50 duration-200">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-[#091B39] text-white flex items-center justify-center font-bold text-sm shrink-0">
               {user.name?.charAt(0).toUpperCase() || 'U'}
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[#091B39] truncate">{user.name}</h3>
-              <p className="text-xs text-[#414755] font-mono truncate">{user.email}</p>
+              <h3 className="text-sm font-bold text-brand-text truncate">{user.name}</h3>
+              <p className="text-xs text-brand-muted font-mono truncate">{user.email}</p>
             </div>
             <Badge variant="primary" size="sm" className="ml-auto capitalize shrink-0">
               {user.role}
             </Badge>
           </div>
 
-          <div className="p-4 rounded-2xl bg-blue-50/80 border border-blue-200/80 text-xs text-[#414755] leading-relaxed">
+          <div className="p-4 rounded-2xl bg-blue-50/80 border border-blue-200/80 text-xs text-brand-muted leading-relaxed">
             Your browser currently holds an authenticated session for this workspace. To switch to a different account or role portal, sign out below.
           </div>
 
@@ -203,7 +203,7 @@ export function LoginPage() {
               icon={LogOut}
               disabled={isSigningOut}
               onClick={handleSignOutToSwitch}
-              className="w-full border-[#EBE6E2] text-[#091B39] hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
+              className="w-full border-brand-border text-brand-text hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
             >
               {isSigningOut ? 'Signing out...' : 'Sign Out & Use Different Account'}
             </Button>
@@ -223,22 +223,22 @@ export function LoginPage() {
     >
       {/* Role Selection Tabs */}
       <div className="mb-6 space-y-2 text-left">
-        <label className="block text-xs font-bold text-[#091B39] uppercase tracking-wider">
+        <label className="block text-xs font-bold text-brand-text uppercase tracking-wider">
           Sign In Portal
         </label>
 
-        <div className="grid grid-cols-3 gap-2 p-1.5 bg-[#FCFAF8] rounded-2xl border border-[#EBE6E2]">
+        <div className="grid grid-cols-3 gap-2 p-1.5 bg-brand-bg rounded-2xl border border-brand-border">
           <button
             type="button"
             onClick={() => handleRoleTabClick('organizer')}
             className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center gap-1 cursor-pointer ${
               selectedRole === 'organizer'
-                ? 'bg-white text-[#E64B24] shadow-xs border border-[#EBE6E2]'
-                : 'text-[#414755] hover:text-[#091B39]'
+                ? 'bg-brand-surface text-brand-accent shadow-xs border border-brand-border'
+                : 'text-brand-muted hover:text-brand-text'
             }`}
           >
             <span>Organizer</span>
-            <span className="text-[10px] font-normal text-[#414755] hidden sm:block">
+            <span className="text-[0.625rem] font-normal text-brand-muted hidden sm:block">
               Host Portal
             </span>
           </button>
@@ -248,12 +248,12 @@ export function LoginPage() {
             onClick={() => handleRoleTabClick('participant')}
             className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center gap-1 cursor-pointer ${
               selectedRole === 'participant'
-                ? 'bg-white text-[#091B39] shadow-xs border border-[#EBE6E2]'
-                : 'text-[#414755] hover:text-[#091B39]'
+                ? 'bg-brand-surface text-brand-text shadow-xs border border-brand-border'
+                : 'text-brand-muted hover:text-brand-text'
             }`}
           >
             <span>Participant</span>
-            <span className="text-[10px] font-normal text-[#414755] hidden sm:block">
+            <span className="text-[0.625rem] font-normal text-brand-muted hidden sm:block">
               Student Portal
             </span>
           </button>
@@ -263,12 +263,12 @@ export function LoginPage() {
             onClick={() => handleRoleTabClick('admin')}
             className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center gap-1 cursor-pointer ${
               selectedRole === 'admin'
-                ? 'bg-white text-rose-700 shadow-xs border border-[#EBE6E2]'
-                : 'text-[#414755] hover:text-[#091B39]'
+                ? 'bg-brand-surface text-rose-700 shadow-xs border border-brand-border'
+                : 'text-brand-muted hover:text-brand-text'
             }`}
           >
             <span>Admin</span>
-            <span className="text-[10px] font-normal text-[#414755] hidden sm:block">
+            <span className="text-[0.625rem] font-normal text-brand-muted hidden sm:block">
               Developer
             </span>
           </button>
@@ -279,8 +279,8 @@ export function LoginPage() {
         
         {/* Active Portal Badge Display */}
         <div className="flex items-center justify-between text-xs px-1">
-          <span className="text-[#414755]">Signing into:</span>
-          <span className="font-bold text-[#091B39]">
+          <span className="text-brand-muted">Signing into:</span>
+          <span className="font-bold text-brand-text">
             {roleLabels[selectedRole] || 'Portal'}
           </span>
         </div>
@@ -313,7 +313,7 @@ export function LoginPage() {
               </span>
             </div>
             
-            <p className="text-[#414755] leading-relaxed">
+            <p className="text-brand-muted leading-relaxed">
               {apiError.message}
             </p>
 
@@ -333,7 +333,7 @@ export function LoginPage() {
         <div className="space-y-1.5 text-left">
           <label
             htmlFor="login-email"
-            className="block text-xs font-bold text-[#091B39] uppercase tracking-wider"
+            className="block text-xs font-bold text-brand-text uppercase tracking-wider"
           >
             Email Address
           </label>
@@ -351,14 +351,14 @@ export function LoginPage() {
             placeholder="name@university.edu"
             autoComplete="email"
             aria-invalid={Boolean(errors.email)}
-            className={`w-full h-12 px-4 text-sm text-[#091B39] bg-white rounded-xl border transition-all duration-200 placeholder:text-[#414755]/40 focus:outline-none ${
+            className={`w-full h-12 px-4 text-sm text-brand-text bg-brand-surface rounded-xl border transition-all duration-200 placeholder:text-brand-muted/40 focus:outline-none ${
               errors.email
                 ? 'border-[#A30D3B] focus:ring-2 focus:ring-[#A30D3B]/20'
-                : 'border-[#EBE6E2] hover:border-[#DDD7D1] focus:border-[#E64B24] focus:ring-2 focus:ring-[#E64B24]/20'
+                : 'border-brand-border hover:border-brand-outline focus:border-[#E64B24] focus:ring-2 focus:ring-[#E64B24]/20'
             }`}
           />
           {errors.email && (
-            <p className="text-xs text-[#A30D3B] font-medium flex items-center gap-1.5 pt-0.5">
+            <p className="text-xs text-brand-strong font-medium flex items-center gap-1.5 pt-0.5">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               <span>{errors.email}</span>
             </p>
@@ -370,14 +370,14 @@ export function LoginPage() {
           <div className="flex items-center justify-between">
             <label
               htmlFor="login-password"
-              className="block text-xs font-bold text-[#091B39] uppercase tracking-wider"
+              className="block text-xs font-bold text-brand-text uppercase tracking-wider"
             >
               Password
             </label>
             <button
               type="button"
               onClick={() => setForgotPasswordNotice((prev) => !prev)}
-              className="text-xs font-semibold text-[#E64B24] hover:underline focus:outline-none cursor-pointer"
+              className="text-xs font-semibold text-brand-accent hover:underline focus:outline-none cursor-pointer"
             >
               Forgot password?
             </button>
@@ -399,7 +399,7 @@ export function LoginPage() {
             hasError={Boolean(errors.password)}
           />
           {errors.password && (
-            <p className="text-xs text-[#A30D3B] font-medium flex items-center gap-1.5 pt-0.5">
+            <p className="text-xs text-brand-strong font-medium flex items-center gap-1.5 pt-0.5">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               <span>{errors.password}</span>
             </p>
@@ -408,7 +408,7 @@ export function LoginPage() {
 
         {/* Forgot Password Inline Notice */}
         {forgotPasswordNotice && (
-          <div className="p-3 bg-[#FCFAF8] rounded-xl border border-[#EBE6E2] text-xs text-[#414755] text-left animate-in fade-in-50 duration-200">
+          <div className="p-3 bg-brand-bg rounded-xl border border-brand-border text-xs text-brand-muted text-left animate-in fade-in-50 duration-200">
             For academic and institutional security, password resets are coordinated with your university portal convener or platform administrator.
           </div>
         )}
@@ -420,9 +420,9 @@ export function LoginPage() {
               type="checkbox"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="w-4 h-4 rounded text-[#E64B24] border-[#EBE6E2] focus:ring-[#E64B24] cursor-pointer"
+              className="w-4 h-4 rounded text-brand-accent border-brand-border focus:ring-[#E64B24] cursor-pointer"
             />
-            <span className="text-xs text-[#414755]">Remember session on this device</span>
+            <span className="text-xs text-brand-muted">Remember session on this device</span>
           </label>
         </div>
 

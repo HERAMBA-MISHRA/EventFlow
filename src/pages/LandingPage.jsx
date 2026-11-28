@@ -22,7 +22,7 @@ export function LandingPage() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FCFAF8] text-[#091B39] selection:bg-[#E64B24]/15 selection:text-[#E64B24]">
+    <div className="min-h-screen flex flex-col bg-brand-bg text-brand-text selection:bg-[#E64B24]/15 selection:text-brand-accent">
       {/* Branded Ribbon Loader during initial mount */}
       {loading && (
         <EventFlowLoader

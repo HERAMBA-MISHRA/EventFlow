@@ -27,8 +27,30 @@ export function certificateClaimUrl(certificate) {
   return url.href;
 }
 
-export async function certificatePdf(certificate) {
-  const qr = await QRCode.toBuffer(certificate.verificationUrl, { errorCorrectionLevel: 'M', margin: 1, width: 180 });
+const localHost = /^(localhost|.*\.localhost|127\.|0\.|\[::)/i;
+export function verificationUrl(publicId) {
+  const url = publicAppUrl('/verify/' + publicId);
+  if (process.env.NODE_ENV === 'production' && (localHost.test(url.hostname) || !url.hostname.includes('.'))) {
+    fail(503, 'PUBLIC_URL_REQUIRED', 'Configure the stable public HTTPS domain before issuing certificates.');
+  }
+  return url.href;
+}
+
+export function validCertificateLogo(value) {
+  if (!value) return true;
+  try {
+    const bytes = Buffer.from(value, 'base64');
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) return false;
+    const image = new PDFDocument({ autoFirstPage: false }).openImage(bytes);
+    return image.width > 0 && image.width <= 600 && image.height > 0 && image.height <= 600;
+  } catch { return false; }
+}
+
+export async function certificatePdf(certificate, { preview = false } = {}) {
+  const storedUrl = preview ? null : new URL(certificate.verificationUrl);
+  const url = storedUrl && (process.env.NODE_ENV === 'production' && (storedUrl.protocol !== 'https:' || localHost.test(storedUrl.hostname) || /\.code\.run$/i.test(storedUrl.hostname))
+    ? verificationUrl(certificate.publicId) : storedUrl.href);
+  const qr = url && await QRCode.toBuffer(url, { errorCorrectionLevel: 'M', margin: 4, width: 300 });
   const document = new PDFDocument({
     size: 'A4', layout: 'landscape', margin: 0,
     info: { Title: 'EventFlow certificate', CreationDate: new Date(certificate.issuedAt) },
@@ -54,7 +76,8 @@ export async function certificatePdf(certificate) {
   document.rect(0, 0, width, height).fill(winner ? '#FFF9ED' : '#FCFAF8');
   document.roundedRect(22, 22, width - 44, height - 44, 12).lineWidth(2).stroke(accent);
   document.roundedRect(32, 32, width - 64, height - 64, 10).lineWidth(0.5).stroke(accent);
-  document.image(fileURLToPath(branding), width / 2 - 19, 53, { fit: [38, 38] });
+  if (certificate.logo) document.image(Buffer.from(certificate.logo, 'base64'), width / 2 - 26, 53, { fit: [52, 38], align: 'center' });
+  else document.image(fileURLToPath(branding), width / 2 - 19, 53, { fit: [38, 38] });
   heading(certificate.issuer, 105, 17, 30);
   heading(winner ? 'Certificate of Achievement' : 'Certificate of Participation', 139, 34, 45, accent, true);
   heading('Presented to', 198, 15, 23);
@@ -63,8 +86,15 @@ export async function certificatePdf(certificate) {
   heading(certificate.eventName, 382, 24, 55, '#091B39', true);
   heading((winner ? 'Rank ' + certificate.rank + '  •  ' : '') + date(certificate.eventDate), 442, 15, 29, accent, true);
   heading(certificate.signatory || certificate.issuer, 488, 13, 36);
-  heading('Certificate ID  ' + certificate.publicId, 538, 9, 14);
-  document.image(qr, width - 128, height - 132, { width: 75 });
+  heading('Issued ' + date(certificate.issuedAt), 525, 10, 14);
+  if (preview) heading('PREVIEW ? NOT ISSUED', 542, 13, 16, '#A30026', true);
+  else {
+    heading('Certificate ID  ' + certificate.publicId, 542, 9, 14);
+    document.image(qr, width - 132, height - 155, { width: 88 });
+    document.font('Helvetica').fontSize(8).fillColor('#091B39')
+      .text('Scan with EventFlow Verify', width - 155, height - 62, { width: 132, align: 'center' });
+  }
+  if (certificate.status === 'revoked') heading('REVOKED', 47, 19, 30, '#A30026', true);
   document.end();
   return output;
 }

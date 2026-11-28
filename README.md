@@ -192,54 +192,73 @@ The development process follows a few principles:
 - **Reliability:** Test features instead of assuming they work.
 - **Scalability:** Make architectural decisions that leave room for future improvements.
 
-## What's Next?
+## Local development and account setup
 
-The next block is deployment preparation and a hosted smoke test with controlled recipients. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the model and API map.
+Use Node.js 24 LTS for the release image and the committed npm lockfile. Copy `.env.example` to a private `.env`. The API and administrator provisioning command must use the same intended MongoDB database.
 
-## Manual workflow check
-
-1. On a disposable database, create an event as an organizer. Publish its registration form and the event. Open the public form and register at least two participants with test mailboxes you control.
-2. Open **Judging & Rubrics**, set the weights to total 100%, save the rubric, and close registration. Invite a judge using a controlled address. Sign in with that address in a separate browser profile, reopen the email link, and accept.
-3. Refresh judging status as the organizer, confirm the selected participants, and start judging. Confirm the rubric and assignments are locked. As the judge, open **Judge Assignments**, save an incomplete draft, reopen the scorecard, and finalize complete marks. Try Submit All with completed drafts and verify submission counts in the organizer workspace.
-4. Open **Results & Rankings**. If scores tie at two decimals, explicitly order the tied participants. Inspect the score breakdown, download the CSV, and publish. Open the shareable results link in a signed-out window and check the public fields.
-5. Conclude the event. In **Certificates**, save issuer details and wording, review both previews, and generate certificates for selected participants. Download one PDF and the ZIP. Confirm the top three published ranks use winner certificates. A completed workshop can issue participation certificates directly.
-6. Queue a certificate to a controlled inbox. Check provider status and inbox receipt, open the attached PDF, and scan its QR code signed out. Sign in as a participant with the recipient email and open the email's separate claim link. Confirm the participant dashboard offers the download and, for judged events, a results link.
-
-## Deployment prerequisites
-
-- Install locked dependencies with `npm ci`. Build the frontend with `npm run build` and start the API with `npm run server`. Use the deployment secret store for MongoDB Atlas credentials, a strong `SESSION_SECRET`, the existing Gmail settings, and a stable `CERTIFICATE_CLAIM_SECRET` of at least 32 characters.
-- Use HTTPS, set `NODE_ENV=production`, and configure `CORS_ORIGIN`, `VITE_API_URL`, `VITE_PUBLIC_APP_URL`, and backend `PUBLIC_APP_URL`. Keep frontend and API same-site for the existing cookie policy. Configure the static host's history fallback for direct links and use `/api/health/db` for database readiness.
-- Verify the MongoDB replica-set indexes before opening traffic. Enable `CERTIFICATE_FONT_PATH` if your participants need glyphs outside the built-in font's coverage. PDFKit renders certificates, and JSZip builds bulk archives.
-- Run `npm test` against a disposable replica set. `npm run test:workflow` can launch its own test replica set through `mongodb-memory-server`. Set `MONGOMS_SYSTEM_BINARY` to a compatible installed `mongod` if binary download is unavailable. The workflow suite sends mail only through a mocked transport. The frontend build is available, and the repo has no separate lint script.
-
----
-
-## Internal Developer Operations
-
-### Administrator Provisioning
-
-Administrator accounts (`role: "admin"`) cannot be created through public signup endpoints (`POST /api/auth/signup` rejects `role: "admin"` with `HTTP 403`). Administrators must be provisioned from an authorized server terminal using the interactive CLI script:
-
-```bash
-npm run admin:create
+```sh
+npm ci
+npm run server
+# In a separate terminal
+npm run dev
 ```
 
-The script prompts for the administrator's full name, email address, and password using masked interactive terminal input (so credentials are not exposed in shell history or process listings), validates a minimum 12-character password, and hashes it with Argon2id before storing it in MongoDB.
+Open Vite at `http://localhost:5173` and check API readiness at `http://localhost:5000/api/health/db`. Use the same host name in both URLs for cookie behavior. For administrator setup, run `npm run admin:create` in a trusted terminal with private configuration loaded. The existing CLI prompts for the administrator details and masks password input. Organizer and participant accounts use the public signup flow.
 
----
+Account authentication uses Argon2id, MongoDB-backed Express sessions, HttpOnly cookies, and session-bound CSRF protection. Session cookies are Secure in production. Role selection is checked after successful password verification. A missing browser session after login is reported separately from rejected credentials.
 
-## Project Status
+## Release workflows
 
-**Status:** Active Development
+- **Judging.** In **Judging & Rubrics**, close registration, save weighted criteria, select eligible participants, and choose **Generate marksheet link**. Copy the private URL while it is displayed. It opens the slider marksheet directly, and one **Submit Marksheet** action finalizes the scores for organizer review and rankings. Existing direct links and scores remain usable. If a link is lost, **Replace link** creates a new one and invalidates the previous URL.
+- **Registration ownership.** Guest registration remains open without an account. A participant can request a 30-minute mailbox link from My Events. Open that link while signed in as the participant and confirm. The API atomically links eligible existing registrations for that mailbox to the account. Future guest registrations can be claimed with a new link. Changing a registration's email clears its old account linkage. The participant sees only their own registrations and published personal results.
+- **Issuance.** Complete the event and publish final results if it was judged. Set the organization, wording, signatory, and optional bounded JPEG logo. Download a marked preview PDF or issue up to 250 selected eligible credentials per transaction. Repeating the same selection skips already-issued awards. Each issued credential has its own random ID and QR verification URL. Download PDFs or ZIP archives, queue delivery, and review retry status in the event workspace.
+- **Verification and revocation.** `/verify` accepts a credential ID and `/verify/:publicId` opens its record without login. EventFlow reports whether the record matches a stored issuance. The issuer is responsible for the underlying claim. In **Admin ? Credential Registry**, authorized administrators can search, inspect, and revoke a credential using a required internal reason. Revocation is irreversible through the app. The public QR keeps resolving to a Revoked record. New historical downloads carry a revocation marker, and queued delivery checks status before sending.
+- **Settings.** All three account roles can edit their own display name and use Light, Dark, or System appearance. Font size and appearance persist on that browser, and English is the only interface language. Judges have local appearance controls without profile access.
 
-**Current stage** — Judging through certificate distribution is implemented. Hosted verification and production deployment remain open.
+## Credential retention and database changes
 
-See [PROJECT_STATUS.md](PROJECT_STATUS.md) for implementation details and verification results.
+MongoDB's existing Certificate collection is the independent registry. Each issuance persists the recipient, event name and date, issuer, wording, signatory, and verification URL. New records add event type, organizer display information, optional logo, and rendering version. Revocation adds an atomic status transition, timestamp, administrator reference, and private reason. Verification and historical PDFs read the saved snapshot, with no dependency on the event or organizer document. Public verification uses an explicit allowlist and sends `Cache-Control: no-store`.
 
-**Last Updated:** November 2026
+Event deletion removes the workspace and quota usage. Existing operational registration, scoring, and delivery records are retained without a live workspace. The existing restriction on deleting events with registration history and no certificates is preserved. When certificates exist, deletion checks their required snapshots and is rejected if they are incomplete. It keeps all credential records, ownership links and revocation history. Logout, organizer suspension and deletion of the organizer document leave retained credentials intact. EventFlow has no organizer account-deletion UI. Authorized participants can download claimed PDFs after event deletion. The matching recipient account can use a previously delivered claim link after deletion.
 
-EventFlow is an ongoing independent product initiative by Heramba Mishra.
+Existing valid public IDs and issuance facts stay in place. Legacy records without an explicit status are read as valid. Optional legacy metadata is left empty where it was never captured. Existing account-linked scores use the original evaluation key, while new judges use the invitation ID. These changes require no bulk data migration. If a legacy record fails the deletion check, recover the exact missing fields from authoritative issuance artifacts before deleting its workspace. Keep the workspace and record while unresolved. In production, authenticated downloads can regenerate legacy PDFs whose saved QR points to an insecure, local, or default Northflank service origin using the same ID and the configured stable public domain. Previously distributed PDFs cannot change remotely.
 
----
+Before release, verify MongoDB's unique indexes for normalized account email, event slug, registration ID and event/email, evaluation event/judge/registration, credential public ID and event/registration, and email delivery idempotency keys. Ensure the registration ownership lookup indexes and credential registry date/status indexes are built. MongoDB Atlas must support transactions and permit the service network to connect. Use backups and periodically rehearse a restore of the credential collection, indexes, and ownership references. Keep service availability, stable domain, backup access, and data retention in the operating policy. Handle verified privacy and legal requests through authorized operators under that policy. Continued online verification depends on that operational support.
 
-**Built by Heramba Mishra**
+## Regression tests
+
+`npm test` starts a fresh loopback replica set, overrides the inherited MongoDB and email configuration with isolated fixtures, and closes the replica set after running the suites. Provider tests use mocked transport. Database-backed test files require the runner. Use `MONGOMS_SYSTEM_BINARY` to specify an installed compatible `mongod` when automatic binary download is unavailable.
+
+```sh
+npm test
+npm run test:workflow
+npm run build
+git diff --check
+```
+
+The repository has no lint script. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for release verification results and pending checks.
+
+## Northflank preparation
+
+Use the included Dockerfile for one Node.js 24 service serving Vite's built assets and Express APIs on the same origin. The Vite build uses `npm run build`; runtime starts with `node server/index.js` (`npm run server` locally). The process binds to `0.0.0.0`. Configure Northflank to route one public HTTP port to the container's `PORT` (default 5000), terminate HTTPS at ingress, and add an HTTP readiness check at `/api/health/db`. Attach an organization-controlled stable public domain before issuing credentials. The Express SPA fallback serves direct routes such as `/verify/:publicId`, `/judge` and the claim pages. Unknown API paths return JSON 404. Confirm the ingress supplies the HTTPS forwarding header expected by Express's single trusted proxy hop. Keep the direct backend off the public network except through that ingress. [Public port configuration](https://northflank.com/docs/v1/application/network/configure-ports) ? [Health checks](https://northflank.com/docs/v1/application/observe/configure-health-checks)
+
+| Configuration | Variable names |
+|---|---|
+| Service | `NODE_ENV`, `PORT`, `SERVE_FRONTEND`, optional `FRONTEND_DIST_DIR` |
+| Database and sessions | `MONGODB_URI`, `MONGODB_DB_NAME`, `SESSION_SECRET` |
+| Public origin and CORS | `PUBLIC_APP_URL`, optional `CORS_ORIGIN` for a separate trusted frontend origin |
+| Vite build | Optional `VITE_API_URL`, `VITE_PUBLIC_APP_URL`. Leave them unset for the same-origin image. |
+| Email | `EMAIL_PROVIDER`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO`, plus `GMAIL_USER` and `GMAIL_APP_PASSWORD` for Gmail or `RESEND_API_KEY` for Resend |
+| Certificate delivery/rendering | `CERTIFICATE_CLAIM_SECRET`, optional `CERTIFICATE_FONT_PATH` |
+
+Set secrets at runtime in private configuration. Keep `SESSION_SECRET` and `CERTIFICATE_CLAIM_SECRET` stable and at least 32 characters. Provide `PUBLIC_APP_URL` as the final HTTPS origin without an app path or query. Preserve the existing domain or maintain redirects if it changes. Existing printed QR codes still target the original domain. A separate frontend, if required, must be same-site with the API and use credentialed requests, a matching CORS origin and compatible Secure/Lax cookies. Validate actual browser behavior. Provide a stable font path across releases if issuing with a custom font for glyph coverage. Store durable credentials in MongoDB and keep delivery batch sizes within provider and service limits.
+
+### Release verification checklist
+
+1. Verify runtime secrets, indexes, Atlas connectivity, health, HTTPS forwarding, and direct SPA links using a staging or disposable environment.
+2. Provision one test administrator interactively. Check all account portals, session refresh, logout and suspension.
+3. Create a test event. Publish its form, register as a guest, inspect the roster, and verify export and the configured provider's delivery in an approved test mailbox.
+4. Open a judge email in a signed-out browser. Save drafts, submit marks, and verify lock, reissue, and revocation. Publish results.
+5. Claim the registration from a participant account and check that personal results appear. Issue a participation and winner PDF, inspect the template and QR, and claim the credential by email.
+6. Delete the disposable workspace. Confirm the original QR and a claimed PDF still work. Revoke through the admin registry and verify the public detail reports Revoked without private audit information.
+7. On a physical phone, scan a printed PDF and verify the exact stable domain. Check the public form, marksheet, verification, settings and dashboard at narrow widths, in both themes and with larger text.

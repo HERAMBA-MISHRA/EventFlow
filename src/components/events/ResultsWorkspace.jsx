@@ -1,12 +1,12 @@
-﻿import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { request } from '../../api/auth';
 import { post } from '../../api/judging';
 import { Button } from '../ui/Button';
 import { field, panel, WorkflowFeedback } from './JudgingWorkspace';
 
-export async function download(path, name) {
-  const blob = await request(path, { responseType: 'blob' });
+export async function download(path, name, options = {}) {
+  const blob = await request(path, { ...options, responseType: 'blob' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -34,7 +34,7 @@ const showScore = (score) => score == null ? '—' : (Math.round((score + Number
 
 function RankRows({ rows, required, rubric }) {
   return <div className="space-y-2">
-    {rows.map((row, index) => <article key={row.registrationId ?? index} className={'rounded-xl border p-3 ' + (row.rank && row.rank <= 3 ? 'border-amber-300 bg-amber-50' : 'border-[#EBE6E2]')}>
+    {rows.map((row, index) => <article key={row.registrationId ?? index} className={'rounded-xl border p-3 ' + (row.rank && row.rank <= 3 ? 'border-amber-300 bg-amber-50' : 'border-brand-border')}>
       <div className="flex flex-wrap justify-between gap-2">
         <strong>{row.rank ? '#' + row.rank + ' · ' : ''}{row.name}</strong>
         <span>{showScore(row.score)} / 100 {row.tied && '· Tie'}</span>
@@ -77,7 +77,7 @@ export default function ResultsWorkspace({ event }) {
     {!data && !error && <p>Loading rankings…</p>}
     {data && <>
       <p>{data.publishedAt ? 'Published final rankings' : data.complete ? 'Final scores · publication pending' : 'Provisional rankings · awaiting finalized scorecards'}</p>
-      {!data.rows.length && <p>Rankings will appear after judging starts.</p>}
+      {!data.rows.length && <p>Rankings will appear once the first marksheet is created.</p>}
       <RankRows rows={data.rows} rubric={data.rubric} required={data.requiredJudges} />
       {!data.publishedAt && data.complete && data.ties.map((tie) => <TieEditor key={tie.scoreKey} tie={tie}
         names={new Map(data.rows.map(({ registrationId, name }) => [registrationId, name]))} busy={busy}
@@ -106,7 +106,7 @@ export function PublicResultsPage() {
     setError('');
     request('/api/results/' + encodeURIComponent(slug)).then(setData).catch((error) => setError(error.message));
   }, [slug]);
-  return <main className="mx-auto max-w-3xl p-5 text-[#091B39]"><section className={panel}>
+  return <main className="mx-auto max-w-3xl p-5 text-brand-text"><section className={panel}>
     <h1 className="text-2xl font-bold">{data?.title ?? 'Event results'}</h1>
     <WorkflowFeedback error={error} />
     {!data && !error && <p>Loading published results…</p>}

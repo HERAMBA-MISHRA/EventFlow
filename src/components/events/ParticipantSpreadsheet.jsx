@@ -6,7 +6,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
 const pageSize = 20;
-const control = 'rounded-xl border border-[#EBE6E2] bg-[#FCFAF8] px-3 py-2 text-sm text-[#091B39]';
+const control = 'rounded-xl border border-brand-border bg-brand-bg px-3 py-2 text-sm text-brand-text';
 const date = (value) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const renderValue = (value) => value === true ? 'Yes' : value === false ? 'No' : value ?? '—';
 const coreColumns = [
@@ -149,11 +149,11 @@ export function ParticipantSpreadsheet({ event, onSummary }) {
   };
 
   return (
-    <section className="min-w-0 space-y-4 rounded-3xl border border-[#EBE6E2] bg-white p-4 shadow-xs sm:p-6">
+    <section className="min-w-0 space-y-4 rounded-3xl border border-brand-border bg-brand-surface p-4 shadow-xs sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-xl font-bold text-[#091B39]">Participants</h3>
-          <p className="text-sm text-[#414755]">{event.registrationCount ?? 0} active / {event.capacity} capacity</p>
+          <h3 className="text-xl font-bold text-brand-text">Participants</h3>
+          <p className="text-sm text-brand-muted">{event.registrationCount ?? 0} active / {event.capacity} capacity</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" disabled={busy} onClick={refresh}>Refresh</Button>
@@ -173,7 +173,7 @@ export function ParticipantSpreadsheet({ event, onSummary }) {
         </select>
         {!!selected.size && <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear {selected.size} selected</Button>}
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#EBE6E2] pb-4">
+      <div className="flex flex-wrap items-center gap-2 border-b border-brand-border pb-4">
         <select className={control} aria-label="Export participants" value={scope} onChange={(e) => setScope(e.target.value)}>
           <option value="all">All participants</option>
           <option value="filtered">Filtered participants</option>
@@ -190,9 +190,9 @@ export function ParticipantSpreadsheet({ event, onSummary }) {
 
       {panel && (
         <section aria-label={panel.mode === 'add' ? 'Add participant' : 'Participant details'}
-          className="space-y-4 rounded-2xl border border-[#EBE6E2] bg-[#FCFAF8] p-4">
+          className="space-y-4 rounded-2xl border border-brand-border bg-brand-bg p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="font-bold text-[#091B39]">{panel.mode === 'add' ? 'Add participant' : panel.row.fullName}</h4>
+            <h4 className="font-bold text-brand-text">{panel.mode === 'add' ? 'Add participant' : panel.row.fullName}</h4>
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => showPanel(null)}>Close</Button>
           </div>
           {panel.mode === 'details' ? (
@@ -243,12 +243,12 @@ export function ParticipantSpreadsheet({ event, onSummary }) {
       {loading ? <p role="status" className="p-4">Loading participants…</p> : loadError ? (
         <div role="alert" className="space-y-2 p-4"><p>{loadError}</p><Button size="sm" onClick={refresh}>Retry</Button></div>
       ) : !rows.length ? (
-        <p className="p-5 text-[#414755]">{q || status !== 'all' ? 'No participants match these filters.' : 'No registrations yet.'}</p>
+        <p className="p-5 text-brand-muted">{q || status !== 'all' ? 'No participants match these filters.' : 'No registrations yet.'}</p>
       ) : (
         <>
-          <div tabIndex={0} aria-label="Participant spreadsheet" className="max-w-full overflow-x-auto rounded-xl border border-[#EBE6E2]">
+          <div tabIndex={0} aria-label="Participant spreadsheet" className="max-w-full overflow-x-auto rounded-xl border border-brand-border">
             <table className="min-w-full border-collapse text-left text-sm">
-              <thead className="bg-[#FCFAF8] text-[#091B39]">
+              <thead className="bg-brand-bg text-brand-text">
                 <tr>
                   <th className="px-3 py-3"><input type="checkbox" aria-label="Select current page" checked={allOnPage}
                     onChange={(e) => toggleSelection(rowIds, e.target.checked)} /></th>
@@ -263,7 +263,7 @@ export function ParticipantSpreadsheet({ event, onSummary }) {
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr key={row.id} className="border-t border-[#EBE6E2] hover:bg-[#FCFAF8]">
+                  <tr key={row.id} className="border-t border-brand-border hover:bg-brand-bg">
                     <td className="px-3 py-2"><input type="checkbox" aria-label={`Select ${row.fullName}`} checked={selected.has(row.id)}
                       onChange={(e) => toggleSelection([row.id], e.target.checked)} /></td>
                     {columns.map(({ key, id }) => (

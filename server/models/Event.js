@@ -160,7 +160,7 @@ const eventSchema = new mongoose.Schema(
     registrationClosed: { type: Boolean, default: false },
     judgingStartedAt: Date,
     certificateTemplate: {
-      type: new mongoose.Schema({ issuer: String, participationWording: String, winnerWording: String, signatory: String }, { _id: false }),
+      type: new mongoose.Schema({ issuer: String, participationWording: String, winnerWording: String, signatory: String, logo: String }, { _id: false }),
       select: false,
     },
     tieDecisions: {
@@ -177,8 +177,9 @@ const eventSchema = new mongoose.Schema(
     },
     judgeInvitations: {
       type: [{
-        name: String, email: String, tokenHash: String, expiresAt: Date,
+        name: String, email: String, tokenHash: String, expiresAt: Date, linkNonce: String,
         accountId: mongoose.Schema.Types.ObjectId, acceptedAt: Date, sentAt: Date,
+        revokedAt: Date, accessVersion: Number,
       }],
       select: false,
     },
@@ -203,6 +204,8 @@ const eventSchema = new mongoose.Schema(
     },
   }
 );
+
+eventSchema.index({ 'judgeInvitations.tokenHash': 1 }, { sparse: true });
 
 // Helper to generate slug from title and random suffix
 eventSchema.statics.generateSlug = function (title) {

@@ -108,7 +108,7 @@ router.post('/', doubleCsrfProtection, registrationHandler(async (req, res) => {
 
 const findParticipant = async (id, eventId, session) => {
   if (!objectId(id)) throw new RegistrationError(400, 'INVALID_ID', 'Invalid participant ID.');
-  const participant = await Registration.findOne({ _id: id, eventId, status: { $ne: 'removed' } }).session(session);
+  const participant = await Registration.findOne({ _id: id, eventId, status: { $ne: 'removed' } }).select('+claimedBy +claimedAt').session(session);
   if (!participant) throw new RegistrationError(404, 'PARTICIPANT_NOT_FOUND', 'Participant not found.');
   return participant;
 };
@@ -126,7 +126,9 @@ router.patch('/:registrationId', doubleCsrfProtection, registrationHandler(async
     if (updates.status) participant.status = updates.status;
     if (updates.answers) {
       const fields = validatedQuestions(event);
-      participant.set(checkedAnswers(fields, updates.answers));
+      const answers = checkedAnswers(fields, updates.answers);
+      if (answers.email !== participant.email) participant.set({ claimedBy: undefined, claimedAt: undefined });
+      participant.set(answers);
       const known = new Set(participant.questions.map(({ id }) => id));
       participant.questions.push(...publicQuestions(fields.filter(({ id }) => !known.has(id))));
     }

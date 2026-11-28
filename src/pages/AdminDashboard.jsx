@@ -43,7 +43,8 @@ const EVENT_STATUS_BADGES = {
 export function AdminDashboard() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') || 'overview';
+  const tab = searchParams.get('tab');
+  const activeTab = ['organizers', 'events'].includes(tab) ? tab : 'overview';
 
   // Overview state
   const [metrics, setMetrics] = useState(null);
@@ -217,22 +218,22 @@ export function AdminDashboard() {
     >
       <div className="space-y-6">
         {/* Welcome Banner */}
-        <div className="p-8 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="p-8 bg-brand-surface rounded-3xl border border-brand-border shadow-xs relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="relative z-10 max-w-2xl space-y-3">
             <div className="flex items-center gap-2 flex-wrap">
               <Badge variant="burgundy" size="sm">
                 Root Developer Console
               </Badge>
-              <span className="text-xs text-[#414755] font-mono">
+              <span className="text-xs text-brand-muted font-mono">
                 Environment: {import.meta.env.MODE || 'production'}
               </span>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#091B39] tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-brand-text tracking-tight">
               Welcome back, {user?.name || 'Administrator'}
             </h2>
 
-            <p className="text-sm text-[#414755] leading-relaxed">
+            <p className="text-sm text-brand-muted leading-relaxed">
               All statistics, organizer quotas, and event records below reflect live MongoDB Atlas queries.
             </p>
           </div>
@@ -284,7 +285,7 @@ export function AdminDashboard() {
         )}
 
         {/* Section Navigation Tabs */}
-        <div className="border-b border-[#EBE6E2] flex items-center gap-2 overflow-x-auto pb-px">
+        <div className="border-b border-brand-border flex items-center gap-2 overflow-x-auto pb-px">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isCurrent = activeTab === tab.id;
@@ -295,14 +296,14 @@ export function AdminDashboard() {
                 onClick={() => setTab(tab.id)}
                 className={`px-4 py-3 text-xs font-bold rounded-t-xl flex items-center gap-2 border-b-2 transition-all whitespace-nowrap cursor-pointer ${
                   isCurrent
-                    ? 'border-[#A30D3B] text-[#A30D3B] bg-white'
-                    : 'border-transparent text-[#414755] hover:text-[#091B39] hover:bg-[#FCFAF8]'
+                    ? 'border-[#A30D3B] text-brand-strong bg-brand-surface'
+                    : 'border-transparent text-brand-muted hover:text-brand-text hover:bg-brand-bg'
                 }`}
               >
                 <Icon className="w-4 h-4" />
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
-                  <span className="px-1.5 py-0.5 bg-[#091B39]/5 text-[#091B39] rounded-full text-[10px] font-mono">
+                  <span className="px-1.5 py-0.5 bg-[#091B39]/5 text-brand-text rounded-full text-[0.625rem] font-mono">
                     {tab.count}
                   </span>
                 )}
@@ -325,7 +326,7 @@ export function AdminDashboard() {
                 <button
                   type="button"
                   onClick={fetchOverview}
-                  className="px-3 py-1 bg-white border border-rose-300 rounded-lg font-semibold hover:bg-rose-100 cursor-pointer"
+                  className="px-3 py-1 bg-brand-surface border border-rose-300 rounded-lg font-semibold hover:bg-rose-100 cursor-pointer"
                 >
                   Retry
                 </button>
@@ -334,75 +335,75 @@ export function AdminDashboard() {
 
             {/* Real Platform Statistics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-              <div className="p-5 bg-white rounded-2xl border border-[#EBE6E2] shadow-xs space-y-2.5">
-                <div className="flex items-center justify-between text-[#414755]">
-                  <span className="text-[11px] font-bold uppercase tracking-wider">
+              <div className="p-5 bg-brand-surface rounded-2xl border border-brand-border shadow-xs space-y-2.5">
+                <div className="flex items-center justify-between text-brand-muted">
+                  <span className="text-[0.6875rem] font-bold uppercase tracking-wider">
                     Total Organizers
                   </span>
-                  <ShieldCheck className="w-4 h-4 text-[#E64B24]" />
+                  <ShieldCheck className="w-4 h-4 text-brand-accent" />
                 </div>
-                <p className="text-2xl font-black text-[#091B39] font-mono">
+                <p className="text-2xl font-black text-brand-text font-mono">
                   {overviewLoading ? '—' : metrics?.totalOrganizers ?? 0}
                 </p>
-                <p className="text-[11px] text-[#414755]">
+                <p className="text-[0.6875rem] text-brand-muted">
                   {overviewLoading
                     ? 'Querying...'
                     : `${metrics?.activeOrganizers ?? 0} active · ${metrics?.suspendedOrganizers ?? 0} suspended`}
                 </p>
               </div>
 
-              <div className="p-5 bg-white rounded-2xl border border-[#EBE6E2] shadow-xs space-y-2.5">
-                <div className="flex items-center justify-between text-[#414755]">
-                  <span className="text-[11px] font-bold uppercase tracking-wider">
+              <div className="p-5 bg-brand-surface rounded-2xl border border-brand-border shadow-xs space-y-2.5">
+                <div className="flex items-center justify-between text-brand-muted">
+                  <span className="text-[0.6875rem] font-bold uppercase tracking-wider">
                     Total Events
                   </span>
-                  <Calendar className="w-4 h-4 text-[#091B39]" />
+                  <Calendar className="w-4 h-4 text-brand-text" />
                 </div>
-                <p className="text-2xl font-black text-[#091B39] font-mono">
+                <p className="text-2xl font-black text-brand-text font-mono">
                   {overviewLoading ? '—' : metrics?.totalEvents ?? 0}
                 </p>
-                <p className="text-[11px] text-[#414755]">
+                <p className="text-[0.6875rem] text-brand-muted">
                   {overviewLoading ? 'Querying...' : `${metrics?.draftEvents ?? 0} draft · ${metrics?.cancelledEvents ?? 0} cancelled`}
                 </p>
               </div>
 
-              <div className="p-5 bg-white rounded-2xl border border-[#EBE6E2] shadow-xs space-y-2.5">
-                <div className="flex items-center justify-between text-[#414755]">
-                  <span className="text-[11px] font-bold uppercase tracking-wider">
+              <div className="p-5 bg-brand-surface rounded-2xl border border-brand-border shadow-xs space-y-2.5">
+                <div className="flex items-center justify-between text-brand-muted">
+                  <span className="text-[0.6875rem] font-bold uppercase tracking-wider">
                     Active Events
                   </span>
                   <Activity className="w-4 h-4 text-emerald-600" />
                 </div>
-                <p className="text-2xl font-black text-[#091B39] font-mono">
+                <p className="text-2xl font-black text-brand-text font-mono">
                   {overviewLoading ? '—' : metrics?.activeEvents ?? 0}
                 </p>
-                <p className="text-[11px] text-[#414755]">Published lifecycle status</p>
+                <p className="text-[0.6875rem] text-brand-muted">Published lifecycle status</p>
               </div>
 
-              <div className="p-5 bg-white rounded-2xl border border-[#EBE6E2] shadow-xs space-y-2.5">
-                <div className="flex items-center justify-between text-[#414755]">
-                  <span className="text-[11px] font-bold uppercase tracking-wider">
+              <div className="p-5 bg-brand-surface rounded-2xl border border-brand-border shadow-xs space-y-2.5">
+                <div className="flex items-center justify-between text-brand-muted">
+                  <span className="text-[0.6875rem] font-bold uppercase tracking-wider">
                     Completed Events
                   </span>
-                  <CheckCircle2 className="w-4 h-4 text-[#A30D3B]" />
+                  <CheckCircle2 className="w-4 h-4 text-brand-strong" />
                 </div>
-                <p className="text-2xl font-black text-[#091B39] font-mono">
+                <p className="text-2xl font-black text-brand-text font-mono">
                   {overviewLoading ? '—' : metrics?.completedEvents ?? 0}
                 </p>
-                <p className="text-[11px] text-[#414755]">Concluded event lifecycles</p>
+                <p className="text-[0.6875rem] text-brand-muted">Concluded event lifecycles</p>
               </div>
 
-              <div className="p-5 bg-white rounded-2xl border border-[#EBE6E2] shadow-xs space-y-2.5">
-                <div className="flex items-center justify-between text-[#414755]">
-                  <span className="text-[11px] font-bold uppercase tracking-wider">
+              <div className="p-5 bg-brand-surface rounded-2xl border border-brand-border shadow-xs space-y-2.5">
+                <div className="flex items-center justify-between text-brand-muted">
+                  <span className="text-[0.6875rem] font-bold uppercase tracking-wider">
                     Organizer Quota
                   </span>
                   <Gauge className="w-4 h-4 text-[#B8710B]" />
                 </div>
-                <p className="text-2xl font-black text-[#091B39] font-mono">
+                <p className="text-2xl font-black text-brand-text font-mono">
                   {metrics?.eventQuotaLimit ?? 5} / org
                 </p>
-                <p className="text-[11px] text-[#414755]">
+                <p className="text-[0.6875rem] text-brand-muted">
                   {overviewLoading
                     ? 'Querying...'
                     : `${metrics?.totalParticipants ?? 0} participant accounts`}
@@ -413,18 +414,18 @@ export function AdminDashboard() {
             {/* Activity & Security Telemetry Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Recent Event Activity */}
-              <div className="lg:col-span-2 p-6 sm:p-7 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs space-y-5">
+              <div className="lg:col-span-2 p-6 sm:p-7 bg-brand-surface rounded-3xl border border-brand-border shadow-xs space-y-5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-base font-bold text-[#091B39]">Recent Event Activity</h3>
-                    <p className="text-xs text-[#414755] mt-0.5">
+                    <h3 className="text-base font-bold text-brand-text">Recent Event Activity</h3>
+                    <p className="text-xs text-brand-muted mt-0.5">
                       Latest events created across organizer accounts
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setTab('events')}
-                    className="text-xs font-bold text-[#E64B24] hover:underline cursor-pointer"
+                    className="text-xs font-bold text-brand-accent hover:underline cursor-pointer"
                   >
                     View All Events →
                   </button>
@@ -432,10 +433,10 @@ export function AdminDashboard() {
 
                 {overviewLoading ? (
                   <div className="py-10 flex justify-center">
-                    <Loader2 className="w-6 h-6 text-[#E64B24] animate-spin" />
+                    <Loader2 className="w-6 h-6 text-brand-accent animate-spin" />
                   </div>
                 ) : recentEvents.length > 0 ? (
-                  <div className="divide-y divide-[#EBE6E2]">
+                  <div className="divide-y divide-brand-border">
                     {recentEvents.map((ev) => {
                       const badge = EVENT_STATUS_BADGES[ev.status] || EVENT_STATUS_BADGES.draft;
                       return (
@@ -444,10 +445,10 @@ export function AdminDashboard() {
                           className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#091B39] truncate">
+                            <p className="text-sm font-semibold text-brand-text truncate">
                               {ev.title}
                             </p>
-                            <p className="text-xs text-[#414755] truncate mt-0.5">
+                            <p className="text-xs text-brand-muted truncate mt-0.5">
                               {ev.type} • Organizer: {ev.organizer?.name || 'Unknown'} •{' '}
                               {new Date(ev.startDate).toLocaleDateString()}
                             </p>
@@ -460,50 +461,50 @@ export function AdminDashboard() {
                     })}
                   </div>
                 ) : (
-                  <div className="p-8 text-center text-xs text-[#414755] bg-[#FCFAF8] rounded-2xl border border-[#EBE6E2]">
+                  <div className="p-8 text-center text-xs text-brand-muted bg-brand-bg rounded-2xl border border-brand-border">
                     No events have been created on the platform yet.
                   </div>
                 )}
               </div>
 
               {/* Infrastructure Security Specs */}
-              <div className="p-6 sm:p-7 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs space-y-5">
-                <h3 className="text-base font-bold text-[#091B39]">Security Specifications</h3>
+              <div className="p-6 sm:p-7 bg-brand-surface rounded-3xl border border-brand-border shadow-xs space-y-5">
+                <h3 className="text-base font-bold text-brand-text">Security Specifications</h3>
 
                 <div className="space-y-3">
-                  <div className="p-3.5 rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] space-y-1">
-                    <div className="flex items-center justify-between text-xs font-bold text-[#091B39]">
+                  <div className="p-3.5 rounded-2xl bg-brand-bg border border-brand-border space-y-1">
+                    <div className="flex items-center justify-between text-xs font-bold text-brand-text">
                       <span className="flex items-center gap-2">
-                        <Lock className="w-3.5 h-3.5 text-[#E64B24]" />
+                        <Lock className="w-3.5 h-3.5 text-brand-accent" />
                         Password Hashing
                       </span>
                       <span className="text-emerald-600 font-mono">Argon2id</span>
                     </div>
-                    <p className="text-[11px] text-[#414755]">m=19456, t=2, p=1 OWASP standards</p>
+                    <p className="text-[0.6875rem] text-brand-muted">m=19456, t=2, p=1 OWASP standards</p>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] space-y-1">
-                    <div className="flex items-center justify-between text-xs font-bold text-[#091B39]">
+                  <div className="p-3.5 rounded-2xl bg-brand-bg border border-brand-border space-y-1">
+                    <div className="flex items-center justify-between text-xs font-bold text-brand-text">
                       <span className="flex items-center gap-2">
                         <Database className="w-3.5 h-3.5 text-blue-600" />
                         Session Storage
                       </span>
                       <span className="text-emerald-600 font-mono">MongoStore</span>
                     </div>
-                    <p className="text-[11px] text-[#414755]">
+                    <p className="text-[0.6875rem] text-brand-muted">
                       HttpOnly, SameSite=Lax, CSRF Double-Submit
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] space-y-1">
-                    <div className="flex items-center justify-between text-xs font-bold text-[#091B39]">
+                  <div className="p-3.5 rounded-2xl bg-brand-bg border border-brand-border space-y-1">
+                    <div className="flex items-center justify-between text-xs font-bold text-brand-text">
                       <span className="flex items-center gap-2">
                         <Server className="w-3.5 h-3.5 text-purple-600" />
                         Account Governance
                       </span>
                       <span className="text-emerald-600 font-mono">Enforced</span>
                     </div>
-                    <p className="text-[11px] text-[#414755]">
+                    <p className="text-[0.6875rem] text-brand-muted">
                       Immutable roles & real-time suspension checks
                     </p>
                   </div>
@@ -512,18 +513,18 @@ export function AdminDashboard() {
             </div>
 
             {/* Recent Account Registrations */}
-            <div className="p-6 sm:p-7 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs space-y-5">
+            <div className="p-6 sm:p-7 bg-brand-surface rounded-3xl border border-brand-border shadow-xs space-y-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-bold text-[#091B39]">Recent Account Registrations</h3>
-                  <p className="text-xs text-[#414755] mt-0.5">
+                  <h3 className="text-base font-bold text-brand-text">Recent Account Registrations</h3>
+                  <p className="text-xs text-brand-muted mt-0.5">
                     Actual accounts registered in MongoDB Atlas
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setTab('organizers')}
-                  className="text-xs font-bold text-[#E64B24] hover:underline cursor-pointer"
+                  className="text-xs font-bold text-brand-accent hover:underline cursor-pointer"
                 >
                   Manage Organizers →
                 </button>
@@ -531,15 +532,15 @@ export function AdminDashboard() {
 
               {overviewLoading ? (
                 <div className="py-8 flex justify-center">
-                  <Loader2 className="w-6 h-6 text-[#E64B24] animate-spin" />
+                  <Loader2 className="w-6 h-6 text-brand-accent animate-spin" />
                 </div>
               ) : auditLog.length > 0 ? (
-                <div className="divide-y divide-[#EBE6E2]">
+                <div className="divide-y divide-brand-border">
                   {auditLog.map((item) => (
                     <div key={item.id} className="py-3.5 flex items-center justify-between gap-4">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#091B39] truncate">{item.name}</p>
-                        <p className="text-xs text-[#414755] truncate mt-0.5 font-mono">
+                        <p className="text-sm font-semibold text-brand-text truncate">{item.name}</p>
+                        <p className="text-xs text-brand-muted truncate mt-0.5 font-mono">
                           {item.email} • {new Date(item.createdAt).toLocaleDateString()}
                         </p>
                       </div>
@@ -552,7 +553,7 @@ export function AdminDashboard() {
                             {item.status || 'active'}
                           </Badge>
                         )}
-                        <span className="text-xs font-medium text-[#091B39] bg-[#FCFAF8] px-2.5 py-1 rounded-full border border-[#EBE6E2] capitalize">
+                        <span className="text-xs font-medium text-brand-text bg-brand-bg px-2.5 py-1 rounded-full border border-brand-border capitalize">
                           {item.role}
                         </span>
                       </div>
@@ -560,7 +561,7 @@ export function AdminDashboard() {
                   ))}
                 </div>
               ) : (
-                <div className="p-8 text-center text-xs text-[#414755]">
+                <div className="p-8 text-center text-xs text-brand-muted">
                   No registered accounts found in database.
                 </div>
               )}
@@ -574,15 +575,15 @@ export function AdminDashboard() {
         {activeTab === 'organizers' && (
           <div className="space-y-6">
             {/* Search & Filter Controls */}
-            <div className="p-5 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+            <div className="p-5 bg-brand-surface rounded-3xl border border-brand-border shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
               <div className="relative flex-1 max-w-md">
-                <Search className="w-4 h-4 text-[#414755] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-brand-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={orgSearch}
                   onChange={(e) => setOrgSearch(e.target.value)}
                   placeholder="Search organizers by name or email..."
-                  className="w-full pl-10 pr-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs text-[#091B39] placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24]"
+                  className="w-full pl-10 pr-4 py-2.5 bg-brand-bg border border-brand-border rounded-xl text-xs text-brand-text placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24]"
                 />
               </div>
 
@@ -595,7 +596,7 @@ export function AdminDashboard() {
                     className={`px-3.5 py-2 rounded-xl text-xs font-bold capitalize transition-all cursor-pointer ${
                       orgStatusFilter === statusVal
                         ? 'bg-[#091B39] text-white'
-                        : 'bg-[#FCFAF8] text-[#414755] border border-[#EBE6E2] hover:text-[#091B39]'
+                        : 'bg-brand-bg text-brand-muted border border-brand-border hover:text-brand-text'
                     }`}
                   >
                     {statusVal}
@@ -610,7 +611,7 @@ export function AdminDashboard() {
                 <button
                   type="button"
                   onClick={fetchOrganizers}
-                  className="px-3 py-1 bg-white border border-rose-300 rounded-lg font-semibold cursor-pointer"
+                  className="px-3 py-1 bg-brand-surface border border-rose-300 rounded-lg font-semibold cursor-pointer"
                 >
                   Retry
                 </button>
@@ -618,17 +619,17 @@ export function AdminDashboard() {
             )}
 
             {/* Organizers List */}
-            <div className="bg-white rounded-3xl border border-[#EBE6E2] shadow-xs overflow-hidden">
+            <div className="bg-brand-surface rounded-3xl border border-brand-border shadow-xs overflow-hidden">
               {organizersLoading ? (
                 <div className="p-16 flex flex-col items-center justify-center space-y-3">
-                  <Loader2 className="w-7 h-7 text-[#E64B24] animate-spin" />
-                  <p className="text-xs font-medium text-[#414755]">Loading organizer accounts...</p>
+                  <Loader2 className="w-7 h-7 text-brand-accent animate-spin" />
+                  <p className="text-xs font-medium text-brand-muted">Loading organizer accounts...</p>
                 </div>
               ) : organizers.length === 0 ? (
                 <div className="p-12 text-center space-y-2">
-                  <Users className="w-8 h-8 text-[#414755] mx-auto opacity-50" />
-                  <h4 className="text-sm font-bold text-[#091B39]">No Organizers Found</h4>
-                  <p className="text-xs text-[#414755]">
+                  <Users className="w-8 h-8 text-brand-muted mx-auto opacity-50" />
+                  <h4 className="text-sm font-bold text-brand-text">No Organizers Found</h4>
+                  <p className="text-xs text-brand-muted">
                     {orgSearch || orgStatusFilter !== 'all'
                       ? 'Try adjusting your search or status filter.'
                       : 'No organizer accounts have registered yet.'}
@@ -638,7 +639,7 @@ export function AdminDashboard() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#EBE6E2] bg-[#FCFAF8] text-[11px] font-bold text-[#414755] uppercase tracking-wider">
+                      <tr className="border-b border-brand-border bg-brand-bg text-[0.6875rem] font-bold text-brand-muted uppercase tracking-wider">
                         <th className="py-3.5 px-6">Organizer</th>
                         <th className="py-3.5 px-4">Status</th>
                         <th className="py-3.5 px-4">Event Quota</th>
@@ -646,14 +647,14 @@ export function AdminDashboard() {
                         <th className="py-3.5 px-6 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EBE6E2] text-xs">
+                    <tbody className="divide-y divide-brand-border text-xs">
                       {organizers.map((org) => {
                         const isSuspended = org.status === 'suspended';
                         return (
-                          <tr key={org.id} className="hover:bg-[#FCFAF8]/60 transition-colors">
+                          <tr key={org.id} className="hover:bg-brand-bg/60 transition-colors">
                             <td className="py-4 px-6">
-                              <p className="font-bold text-[#091B39]">{org.name}</p>
-                              <p className="text-[#414755] font-mono text-[11px]">{org.email}</p>
+                              <p className="font-bold text-brand-text">{org.name}</p>
+                              <p className="text-brand-muted font-mono text-[0.6875rem]">{org.email}</p>
                             </td>
                             <td className="py-4 px-4">
                               <Badge
@@ -666,10 +667,10 @@ export function AdminDashboard() {
                             </td>
                             <td className="py-4 px-4">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono font-bold text-[#091B39]">
+                                <span className="font-mono font-bold text-brand-text">
                                   {org.eventCount} / {org.eventLimit}
                                 </span>
-                                <div className="w-16 h-1.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-full overflow-hidden">
+                                <div className="w-16 h-1.5 bg-brand-bg border border-brand-border rounded-full overflow-hidden">
                                   <div
                                     className={`h-full rounded-full ${
                                       org.eventCount >= org.eventLimit
@@ -683,7 +684,7 @@ export function AdminDashboard() {
                                 </div>
                               </div>
                             </td>
-                            <td className="py-4 px-4 text-[#414755]">
+                            <td className="py-4 px-4 text-brand-muted">
                               {new Date(org.createdAt).toLocaleDateString()}
                             </td>
                             <td className="py-4 px-6 text-right">
@@ -691,7 +692,7 @@ export function AdminDashboard() {
                                 <button
                                   type="button"
                                   onClick={() => handleViewOrganizerDetail(org.id)}
-                                  className="px-3 py-1.5 rounded-xl bg-[#FCFAF8] border border-[#EBE6E2] hover:border-[#091B39]/30 text-[#091B39] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                                  className="px-3 py-1.5 rounded-xl bg-brand-bg border border-brand-border hover:border-[#091B39]/30 text-brand-text font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                   <span>Details</span>
@@ -740,15 +741,15 @@ export function AdminDashboard() {
         {activeTab === 'events' && (
           <div className="space-y-6">
             {/* Search & Filters */}
-            <div className="p-5 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+            <div className="p-5 bg-brand-surface rounded-3xl border border-brand-border shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
               <div className="relative flex-1 max-w-md">
-                <Search className="w-4 h-4 text-[#414755] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-brand-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={eventSearch}
                   onChange={(e) => setEventSearch(e.target.value)}
                   placeholder="Search events by title or venue..."
-                  className="w-full pl-10 pr-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs text-[#091B39] placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24]"
+                  className="w-full pl-10 pr-4 py-2.5 bg-brand-bg border border-brand-border rounded-xl text-xs text-brand-text placeholder:text-slate-400 focus:outline-none focus:border-[#E64B24]"
                 />
               </div>
 
@@ -756,7 +757,7 @@ export function AdminDashboard() {
                 <select
                   value={eventStatusFilter}
                   onChange={(e) => setEventStatusFilter(e.target.value)}
-                  className="px-3.5 py-2 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs font-semibold text-[#091B39] focus:outline-none focus:border-[#E64B24] cursor-pointer"
+                  className="px-3.5 py-2 bg-brand-bg border border-brand-border rounded-xl text-xs font-semibold text-brand-text focus:outline-none focus:border-[#E64B24] cursor-pointer"
                 >
                   <option value="all">All Statuses</option>
                   <option value="draft">Draft</option>
@@ -768,7 +769,7 @@ export function AdminDashboard() {
                 <select
                   value={eventTypeFilter}
                   onChange={(e) => setEventTypeFilter(e.target.value)}
-                  className="px-3.5 py-2 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs font-semibold text-[#091B39] focus:outline-none focus:border-[#E64B24] cursor-pointer"
+                  className="px-3.5 py-2 bg-brand-bg border border-brand-border rounded-xl text-xs font-semibold text-brand-text focus:outline-none focus:border-[#E64B24] cursor-pointer"
                 >
                   <option value="all">All Event Types</option>
                   <option value="Hackathon">Hackathon</option>
@@ -786,24 +787,24 @@ export function AdminDashboard() {
                 <button
                   type="button"
                   onClick={fetchPlatformEvents}
-                  className="px-3 py-1 bg-white border border-rose-300 rounded-lg font-semibold cursor-pointer"
+                  className="px-3 py-1 bg-brand-surface border border-rose-300 rounded-lg font-semibold cursor-pointer"
                 >
                   Retry
                 </button>
               </div>
             )}
 
-            <div className="bg-white rounded-3xl border border-[#EBE6E2] shadow-xs overflow-hidden">
+            <div className="bg-brand-surface rounded-3xl border border-brand-border shadow-xs overflow-hidden">
               {eventsLoading ? (
                 <div className="p-16 flex flex-col items-center justify-center space-y-3">
-                  <Loader2 className="w-7 h-7 text-[#E64B24] animate-spin" />
-                  <p className="text-xs font-medium text-[#414755]">Loading platform events...</p>
+                  <Loader2 className="w-7 h-7 text-brand-accent animate-spin" />
+                  <p className="text-xs font-medium text-brand-muted">Loading platform events...</p>
                 </div>
               ) : platformEvents.length === 0 ? (
                 <div className="p-12 text-center space-y-2">
-                  <Calendar className="w-8 h-8 text-[#414755] mx-auto opacity-50" />
-                  <h4 className="text-sm font-bold text-[#091B39]">No Events Found</h4>
-                  <p className="text-xs text-[#414755]">
+                  <Calendar className="w-8 h-8 text-brand-muted mx-auto opacity-50" />
+                  <h4 className="text-sm font-bold text-brand-text">No Events Found</h4>
+                  <p className="text-xs text-brand-muted">
                     {eventSearch || eventStatusFilter !== 'all' || eventTypeFilter !== 'all'
                       ? 'Try adjusting your search or filter criteria.'
                       : 'No events have been created on the platform yet.'}
@@ -813,7 +814,7 @@ export function AdminDashboard() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#EBE6E2] bg-[#FCFAF8] text-[11px] font-bold text-[#414755] uppercase tracking-wider">
+                      <tr className="border-b border-brand-border bg-brand-bg text-[0.6875rem] font-bold text-brand-muted uppercase tracking-wider">
                         <th className="py-3.5 px-6">Event Name</th>
                         <th className="py-3.5 px-4">Type</th>
                         <th className="py-3.5 px-4">Organizer</th>
@@ -822,14 +823,14 @@ export function AdminDashboard() {
                         <th className="py-3.5 px-6 text-right">Inspect</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EBE6E2] text-xs">
+                    <tbody className="divide-y divide-brand-border text-xs">
                       {platformEvents.map((ev) => {
                         const badge = EVENT_STATUS_BADGES[ev.status] || EVENT_STATUS_BADGES.draft;
                         return (
-                          <tr key={ev.id} className="hover:bg-[#FCFAF8]/60 transition-colors">
+                          <tr key={ev.id} className="hover:bg-brand-bg/60 transition-colors">
                             <td className="py-4 px-6">
-                              <p className="font-bold text-[#091B39]">{ev.title}</p>
-                              <p className="text-[11px] text-[#414755] capitalize">
+                              <p className="font-bold text-brand-text">{ev.title}</p>
+                              <p className="text-[0.6875rem] text-brand-muted capitalize">
                                 {ev.locationType}: {ev.venueOrLink}
                               </p>
                             </td>
@@ -841,16 +842,16 @@ export function AdminDashboard() {
                             <td className="py-4 px-4">
                               {ev.organizer ? (
                                 <div>
-                                  <p className="font-semibold text-[#091B39]">{ev.organizer.name}</p>
-                                  <p className="text-[11px] text-[#414755] font-mono">
+                                  <p className="font-semibold text-brand-text">{ev.organizer.name}</p>
+                                  <p className="text-[0.6875rem] text-brand-muted font-mono">
                                     {ev.organizer.email}
                                   </p>
                                 </div>
                               ) : (
-                                <span className="text-[#414755]">Unknown</span>
+                                <span className="text-brand-muted">Unknown</span>
                               )}
                             </td>
-                            <td className="py-4 px-4 text-[#414755]">
+                            <td className="py-4 px-4 text-brand-muted">
                               {new Date(ev.startDate).toLocaleDateString()}
                             </td>
                             <td className="py-4 px-4">
@@ -862,7 +863,7 @@ export function AdminDashboard() {
                               <button
                                 type="button"
                                 onClick={() => setSelectedEventDetail(ev)}
-                                className="px-3 py-1.5 rounded-xl bg-[#FCFAF8] border border-[#EBE6E2] hover:border-[#091B39]/30 text-[#091B39] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                                className="px-3 py-1.5 rounded-xl bg-brand-bg border border-brand-border hover:border-[#091B39]/30 text-brand-text font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                                 <span>View</span>
@@ -885,18 +886,18 @@ export function AdminDashboard() {
       {/* ================================================================== */}
       {(selectedOrganizerDetail || detailLoading) && (
         <div className="fixed inset-0 z-50 bg-[#091B39]/30 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#EBE6E2] shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 space-y-6">
+          <div className="bg-brand-surface rounded-3xl border border-brand-border shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 space-y-6">
             {detailLoading ? (
               <div className="py-12 flex justify-center">
-                <Loader2 className="w-7 h-7 text-[#E64B24] animate-spin" />
+                <Loader2 className="w-7 h-7 text-brand-accent animate-spin" />
               </div>
             ) : (
               selectedOrganizerDetail && (
                 <>
-                  <div className="flex items-start justify-between gap-4 border-b border-[#EBE6E2] pb-4">
+                  <div className="flex items-start justify-between gap-4 border-b border-brand-border pb-4">
                     <div>
                       <div className="flex items-center gap-2">
-                        <h3 className="text-xl font-bold text-[#091B39]">
+                        <h3 className="text-xl font-bold text-brand-text">
                           {selectedOrganizerDetail.organizer.name}
                         </h3>
                         <Badge
@@ -910,30 +911,30 @@ export function AdminDashboard() {
                           {selectedOrganizerDetail.organizer.status}
                         </Badge>
                       </div>
-                      <p className="text-xs text-[#414755] font-mono mt-1">
+                      <p className="text-xs text-brand-muted font-mono mt-1">
                         {selectedOrganizerDetail.organizer.email}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setSelectedOrganizerDetail(null)}
-                      className="p-2 rounded-xl hover:bg-[#FCFAF8] text-[#414755] cursor-pointer"
+                      className="p-2 rounded-xl hover:bg-brand-bg text-brand-muted cursor-pointer"
                     >
                       <X className="w-5 h-5" />
                     </button>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4 text-xs">
-                    <div className="p-4 bg-[#FCFAF8] rounded-2xl border border-[#EBE6E2]">
-                      <span className="text-[#414755] block">Event Quota Usage</span>
-                      <span className="text-lg font-extrabold text-[#091B39] font-mono">
+                    <div className="p-4 bg-brand-bg rounded-2xl border border-brand-border">
+                      <span className="text-brand-muted block">Event Quota Usage</span>
+                      <span className="text-lg font-extrabold text-brand-text font-mono">
                         {selectedOrganizerDetail.organizer.eventCount} /{' '}
                         {selectedOrganizerDetail.organizer.eventLimit}
                       </span>
                     </div>
-                    <div className="p-4 bg-[#FCFAF8] rounded-2xl border border-[#EBE6E2]">
-                      <span className="text-[#414755] block">Account Created</span>
-                      <span className="text-sm font-bold text-[#091B39]">
+                    <div className="p-4 bg-brand-bg rounded-2xl border border-brand-border">
+                      <span className="text-brand-muted block">Account Created</span>
+                      <span className="text-sm font-bold text-brand-text">
                         {new Date(selectedOrganizerDetail.organizer.createdAt).toLocaleDateString()}
                       </span>
                     </div>
@@ -950,15 +951,15 @@ export function AdminDashboard() {
                   )}
 
                   <div className="space-y-3">
-                    <h4 className="text-xs font-bold text-[#091B39] uppercase tracking-wider">
+                    <h4 className="text-xs font-bold text-brand-text uppercase tracking-wider">
                       Organizer Events ({selectedOrganizerDetail.events.length})
                     </h4>
                     {selectedOrganizerDetail.events.length === 0 ? (
-                      <p className="text-xs text-[#414755] p-4 bg-[#FCFAF8] rounded-2xl border border-[#EBE6E2]">
+                      <p className="text-xs text-brand-muted p-4 bg-brand-bg rounded-2xl border border-brand-border">
                         This organizer has not created any events.
                       </p>
                     ) : (
-                      <div className="divide-y divide-[#EBE6E2] border border-[#EBE6E2] rounded-2xl overflow-hidden">
+                      <div className="divide-y divide-brand-border border border-brand-border rounded-2xl overflow-hidden">
                         {selectedOrganizerDetail.events.map((ev) => {
                           const badge = EVENT_STATUS_BADGES[ev.status] || EVENT_STATUS_BADGES.draft;
                           return (
@@ -967,8 +968,8 @@ export function AdminDashboard() {
                               className="p-3.5 flex items-center justify-between gap-3 text-xs"
                             >
                               <div>
-                                <p className="font-bold text-[#091B39]">{ev.title}</p>
-                                <p className="text-[#414755]">
+                                <p className="font-bold text-brand-text">{ev.title}</p>
+                                <p className="text-brand-muted">
                                   {ev.type} • {new Date(ev.startDate).toLocaleDateString()}
                                 </p>
                               </div>
@@ -993,7 +994,7 @@ export function AdminDashboard() {
       {/* ================================================================== */}
       {statusModal && (
         <div className="fixed inset-0 z-50 bg-[#091B39]/30 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#EBE6E2] shadow-2xl max-w-md w-full p-6 sm:p-8 space-y-5">
+          <div className="bg-brand-surface rounded-3xl border border-brand-border shadow-2xl max-w-md w-full p-6 sm:p-8 space-y-5">
             <div className="flex items-start gap-3">
               <div
                 className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
@@ -1005,12 +1006,12 @@ export function AdminDashboard() {
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-[#091B39]">
+                <h3 className="text-lg font-bold text-brand-text">
                   {statusModal.targetStatus === 'suspended'
                     ? 'Confirm Organizer Suspension'
                     : 'Confirm Account Activation'}
                 </h3>
-                <p className="text-xs text-[#414755] mt-1 leading-relaxed">
+                <p className="text-xs text-brand-muted mt-1 leading-relaxed">
                   {statusModal.targetStatus === 'suspended'
                     ? `Suspending "${statusModal.organizer.name}" immediately terminates their active sessions and blocks all organizer operations.`
                     : `Reactivating "${statusModal.organizer.name}" will allow them to sign in and manage their events again.`}
@@ -1020,7 +1021,7 @@ export function AdminDashboard() {
 
             {statusModal.targetStatus === 'suspended' && (
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-[#091B39]">
+                <label className="block text-xs font-bold text-brand-text">
                   Suspension Reason (optional)
                 </label>
                 <textarea
@@ -1029,7 +1030,7 @@ export function AdminDashboard() {
                   onChange={(e) => setSuspensionReason(e.target.value)}
                   maxLength={500}
                   placeholder="Provide an administrative reason for suspension..."
-                  className="w-full px-3.5 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-rose-500"
+                  className="w-full px-3.5 py-2.5 bg-brand-bg border border-brand-border rounded-xl text-xs text-brand-text focus:outline-none focus:border-rose-500"
                 />
               </div>
             )}
@@ -1065,8 +1066,8 @@ export function AdminDashboard() {
       {/* ================================================================== */}
       {selectedEventDetail && (
         <div className="fixed inset-0 z-50 bg-[#091B39]/30 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#EBE6E2] shadow-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 space-y-5">
-            <div className="flex items-start justify-between gap-4 border-b border-[#EBE6E2] pb-4">
+          <div className="bg-brand-surface rounded-3xl border border-brand-border shadow-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 space-y-5">
+            <div className="flex items-start justify-between gap-4 border-b border-brand-border pb-4">
               <div>
                 <div className="flex items-center gap-2 mb-1.5">
                   <Badge variant="navy" size="sm">
@@ -1082,26 +1083,26 @@ export function AdminDashboard() {
                     {selectedEventDetail.status}
                   </Badge>
                 </div>
-                <h3 className="text-xl font-bold text-[#091B39]">{selectedEventDetail.title}</h3>
+                <h3 className="text-xl font-bold text-brand-text">{selectedEventDetail.title}</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedEventDetail(null)}
-                className="p-2 rounded-xl hover:bg-[#FCFAF8] text-[#414755] cursor-pointer"
+                className="p-2 rounded-xl hover:bg-brand-bg text-brand-muted cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-xs text-[#414755] leading-relaxed whitespace-pre-line">
+            <p className="text-xs text-brand-muted leading-relaxed whitespace-pre-line">
               {selectedEventDetail.description}
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#FCFAF8] p-4 rounded-2xl border border-[#EBE6E2]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-brand-bg p-4 rounded-2xl border border-brand-border">
               <div className="flex items-start gap-2">
-                <Users className="w-4 h-4 text-[#E64B24] shrink-0 mt-0.5" />
+                <Users className="w-4 h-4 text-brand-accent shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold text-[#091B39] block">Organizer</span>
+                  <span className="font-bold text-brand-text block">Organizer</span>
                   <span>
                     {selectedEventDetail.organizer?.name || 'Unknown'} (
                     {selectedEventDetail.organizer?.email || 'N/A'})
@@ -1109,18 +1110,18 @@ export function AdminDashboard() {
                 </div>
               </div>
               <div className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-[#E64B24] shrink-0 mt-0.5" />
+                <MapPin className="w-4 h-4 text-brand-accent shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold text-[#091B39] block">Location</span>
+                  <span className="font-bold text-brand-text block">Location</span>
                   <span className="capitalize">
                     {selectedEventDetail.locationType}: {selectedEventDetail.venueOrLink}
                   </span>
                 </div>
               </div>
               <div className="flex items-start gap-2">
-                <Clock className="w-4 h-4 text-[#E64B24] shrink-0 mt-0.5" />
+                <Clock className="w-4 h-4 text-brand-accent shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold text-[#091B39] block">Schedule</span>
+                  <span className="font-bold text-brand-text block">Schedule</span>
                   <span>
                     {new Date(selectedEventDetail.startDate).toLocaleString()} —{' '}
                     {new Date(selectedEventDetail.endDate).toLocaleString()}
@@ -1128,15 +1129,15 @@ export function AdminDashboard() {
                 </div>
               </div>
               <div className="flex items-start gap-2">
-                <Gauge className="w-4 h-4 text-[#E64B24] shrink-0 mt-0.5" />
+                <Gauge className="w-4 h-4 text-brand-accent shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold text-[#091B39] block">Configured Capacity</span>
+                  <span className="font-bold text-brand-text block">Configured Capacity</span>
                   <span>{selectedEventDetail.capacity} seats</span>
                 </div>
               </div>
             </div>
 
-            <p className="text-[11px] text-[#414755] bg-[#FCFAF8] px-3.5 py-2.5 rounded-xl border border-[#EBE6E2]">
+            <p className="text-[0.6875rem] text-brand-muted bg-brand-bg px-3.5 py-2.5 rounded-xl border border-brand-border">
               Read-only monitoring view: Administrators cannot alter organizer event content, marks, or rankings.
             </p>
           </div>

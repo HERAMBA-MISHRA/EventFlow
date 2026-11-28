@@ -1,4 +1,5 @@
 import express from 'express';
+import { mountCredentialAdmin } from './adminCredentials.js';
 import mongoose from 'mongoose';
 import Organizer from '../models/Organizer.js';
 import Event, { EVENT_QUOTA_LIMIT } from '../models/Event.js';
@@ -11,6 +12,7 @@ const router = express.Router();
 // Every endpoint in this router requires an authenticated administrator session
 router.use(requireAuth);
 router.use(requireRole('admin'));
+mountCredentialAdmin(router);
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 

@@ -32,7 +32,7 @@ export function EventFlowLoader({
           />
         </div>
         {text && (
-          <p className="text-xs font-semibold tracking-wider uppercase text-[#414755]">
+          <p className="text-xs font-semibold tracking-wider uppercase text-brand-muted">
             {text}
           </p>
         )}
@@ -43,7 +43,7 @@ export function EventFlowLoader({
   // 3. Full-Screen Variant: Initial loading or page transition
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#FCFAF8]/95 backdrop-blur-md transition-opacity duration-500 ${className}`}
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-brand-bg/95 backdrop-blur-md transition-opacity duration-500 ${className}`}
       role="status"
       aria-label="Loading EventFlow"
     >
@@ -64,20 +64,20 @@ export function EventFlowLoader({
         {/* Wordmark & Tagline */}
         <div className="text-center space-y-1">
           <div className="flex items-center justify-center gap-1.5">
-            <span className="font-display font-black text-2xl tracking-tight text-[#091B39]">
+            <span className="font-display font-black text-2xl tracking-tight text-brand-text">
               EVENT
             </span>
-            <span className="font-display font-normal text-2xl tracking-wide text-[#E64B24]">
+            <span className="font-display font-normal text-2xl tracking-wide text-brand-accent">
               FLOW
             </span>
           </div>
-          <p className="text-[11px] font-bold tracking-widest uppercase text-[#414755]">
+          <p className="text-[0.6875rem] font-bold tracking-widest uppercase text-brand-muted">
             Plan • Conduct • Evaluate • Certify
           </p>
         </div>
 
         {/* Sleek Minimalist Progress Bar */}
-        <div className="w-44 h-1 bg-[#EBE6E2] rounded-full overflow-hidden mt-2">
+        <div className="w-44 h-1 bg-brand-border rounded-full overflow-hidden mt-2">
           <div className="h-full bg-gradient-to-r from-[#A30D3B] via-[#E64B24] to-[#E99B26] rounded-full animate-pulse w-full" />
         </div>
       </div>

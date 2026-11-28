@@ -23,15 +23,15 @@ export class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#FCFAF8] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-3xl border border-[#EBE6E2] p-8 shadow-sm text-center space-y-5">
+        <div className="min-h-screen bg-brand-bg flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-brand-surface rounded-3xl border border-brand-border p-8 shadow-sm text-center space-y-5">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
               <AlertCircle className="w-7 h-7" />
             </div>
             <div className="space-y-2">
-              <h2 className="text-xl font-bold text-[#091B39]">Something went wrong</h2>
-              <p className="text-sm text-[#414755]">
-                {this.state.error?.message || 'An unexpected error occurred while rendering this page.'}
+              <h2 className="text-xl font-bold text-brand-text">Something went wrong</h2>
+              <p className="text-sm text-brand-muted">
+                Reload the page or return to EventFlow home.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -48,10 +48,9 @@ export class ErrorBoundary extends React.Component {
                 size="sm"
                 icon={ArrowLeft}
                 iconPosition="left"
-                to="/organizer"
-                onClick={() => this.setState({ hasError: false, error: null })}
+                href="/"
               >
-                Back to Hub
+                EventFlow home
               </Button>
             </div>
           </div>

@@ -1,5 +1,40 @@
 # EventFlow — Project Status & Full-Stack Development Roadmap
 
+## EventFlow 1.0 release candidate
+
+The release candidate is implemented locally. Hosted acceptance, a Docker image build, and physical printed-QR scanning remain pending. No production service, live database, or mail provider was used for this milestone.
+
+| Phase | Current state |
+|---|---|
+| F1 Account and organizer workflows | Existing admin provisioning and session authentication retained. Password verification precedes role disclosure. Organizer deadline editing and clearer session and configuration feedback are available. |
+| F2 Passwordless judging | Reusable private marksheet links, slider drafts, atomic whole-marksheet submission, and organizer review. Legacy scores retain the original identity. |
+| F3 Participant workspace | Expiring mailbox claims bind guest registrations to an account. Events, published personal results, and claimed certificates use real records. |
+| F4 Credential registry | Immutable issuance snapshots, marked template previews, independent verification and historical PDF downloads, and guarded workspace deletion. Previously issued IDs remain stable. |
+| F5 Admin registry | Paginated search, internal detail, and audited, atomic revocation. Public status changes immediately and private reasons stay internal. |
+| F6 Profile and preferences | Self-only display-name editing, browser-local Light/Dark/System and text size, shared tokens, useful fallback routes, and removal of dead navigation and misleading showcase controls. |
+| F7 Local verification | Isolated MongoDB replica set with mocked mail, regression suites, production bundle, Chromium lifecycle smoke, and PDF QR decoding. |
+| F8 Deployment preparation | Same-origin Express/Vite Docker configuration, environment contract, index and retention notes, and a Northflank checklist in [README.md](README.md). |
+
+### Private judging links
+
+Generate a private marksheet link after saving the rubric and selecting eligible participants. EventFlow stores only the token hash for new links. The existing sliders and one-click submission work without a judge account, invitation, email, or activation. Existing participant data, evaluations, and valid direct links are preserved.
+
+### Release checks and limitations
+
+- `npm test` passed 126 checks across ten suites, including seven workflow cases and six standalone frontend auth checks. No suite reported a failed or skipped check. The isolated Windows run used Node 26.13 and the installed MongoDB 7.0.22 binary. The memory-server runner reported a requested MongoDB 8.2.6 version mismatch and used the installed binary.
+- The production build passed with a 742.22 kB minified main chunk (196.69 kB gzip). Fifty-six JavaScript files passed syntax checks, and Git whitespace checks passed.
+- A separate production-mode startup test passed on disposable MongoDB. It verified readiness, direct SPA URLs, JSON 404 handling for unknown APIs, rejected CORS origins, Secure/Lax cookies with forwarded HTTPS, and rejection of invalid public origins.
+
+- The registry retention regression exercises public verification after organizer logout, event and organizer renaming, suspension, event deletion, and organizer document removal. It also exercises claimed PDF downloads after deletion, authorized revocation, and the public allowlist.
+- In the Chromium smoke, seven browser checks passed with no unhandled JavaScript exceptions or unexpected same-origin HTTP errors. The smoke exercised public signup for an event, organizer session refresh, signed-out judging, participant claims and results, profile and appearance settings, and public verification and claimed download after deletion. It checked 390, 820, 1360 and 1600 px widths across representative routes.
+- The QR image embedded in an issued-layout fixture PDF was decoded and matched its full HTTPS verification URL. A physical printed scan and the actual stable domain remain staging checks.
+- A same-origin build continues to produce one Vite size warning for the main bundle. Landing and event-workspace chunks load on demand. There is no lint script.
+- No bulk migration is required. The deployment operator must verify Atlas indexes, check legacy snapshots before deleting workspaces, confirm hosted HTTPS proxy behavior, and validate the configured email provider with an approved staging mailbox. Legacy snapshots with missing facts require reconciliation against issuance records. Optional legacy fields are left empty where information was never recorded.
+- Revocation keeps the original record. The current award uniqueness rule allows one issued record per event and registration. The app has no automatic replacement, restoration, organizer account-deletion or credential-purge action.
+
+See the [release checklist and retention policy](README.md#release-verification-checklist). Earlier block notes below record development history and test outcomes for those versions.
+
+
 **Project Name**: EventFlow  
 **Tagline**: Plan. Conduct. Evaluate. Certify.  
 **Tech Stack**: React 19, Vite 8, Tailwind CSS v4, React Router v7, GSAP + ScrollTrigger, Node.js, Express 5, Mongoose 9, MongoDB Atlas, Argon2id, Zod, express-session, connect-mongo, csrf-csrf  
@@ -220,7 +255,7 @@ src/
 - **Form builder and sharing.** The existing editor stores form title, description and instructions, supports duplicating and arranging questions, and previews the same question controls used on the public page. The workspace shows availability and can copy or open the link and generate a QR code. Set `VITE_PUBLIC_APP_URL` to the deployed frontend origin at build time. Localhost links are labelled for local testing. The deployment host must serve the React application for direct visits to `/register/:slug`.
 - **Guest registration.** `GET /api/register/:slug` projects approved event and form information. `POST /api/register/:slug` validates each submitted field against the current schema. A published form on a published event can receive submissions before its deadline while capacity remains. Unknown fields are rejected. Public reads and writes are rate-limited, and the public page omits private virtual and hybrid access links.
 - **Persistence and capacity.** `Registration` stores a UUID, normalized participant email, name, typed responses keyed by field ID, question snapshots, status, and timestamp. A unique event/email index applies across all statuses. Active rows occupy seats. Cancellation and removal free active seats, and a cancelled row can be reactivated if a seat is available. Removal hides the row and retains its history and email reservation. Transactions serialize changes on the event and update its registration count from active rows. MongoDB must support transactions.
-- **Schema evolution.** Until the first registration, custom fields can change freely. After a registration exists, retained fields can be renamed, reordered, made optional, or given additional choices. Existing IDs, types, and choices remain stable, and new fields must be optional. Existing responses retain their question metadata. Events with registration history cannot be permanently deleted through the workspace.
+- **Schema evolution.** Until the first registration, custom fields can change freely. After a registration exists, retained fields can be renamed, reordered, made optional, or given additional choices. Existing IDs, types, and choices remain stable, and new fields must be optional. Existing responses retain their question metadata. At that stage, events with registration history could not be permanently deleted through the workspace. The release candidate above describes the current credential retention policy.
 - **Organizer spreadsheet and export.** The protected roster supports search, sorting, status filters, pagination, per-row and page selection, participant details, manual entry, editing, cancellation, reactivation, and removal. It refreshes after mutations and polls while visible. Organizer-only CSV and Excel exports support all, filtered, and selected rows across pages. CSV escapes formula-like strings, and Excel writes untrusted text as string cells.
 
 ### Known limitations
@@ -279,7 +314,7 @@ Live verification requires a Resend sending key, verified sender domain, and con
 - Queue attempts persist their provider. Interrupted or ambiguous Gmail sends stay in history as **Needs Review** and are excluded from retries, including after switching to Resend. Definite failures can be retried within the existing five-attempt limit. Accepted messages stay out of retries. For Resend, uncertain retries retain the existing time window and stable idempotency keys.
 - Gmail mode uses the authenticated `GMAIL_USER` address and keeps the display name from `EMAIL_FROM`. The current local sender addresses differ, so the workspace displays the official authenticated address and a configuration warning. The local `.env` is ignored and untracked.
 
-**Files changed.** `package.json`, `package-lock.json`, `.env.example`, `server/services/emailProvider.js`, `server/services/emailQueue.js`, `server/models/EmailDelivery.js`, `server/routes/emails.js`, `server/test/email.test.js`, `server/test/registration.test.js`, `src/components/events/EmailWorkspace.jsx`, and this status file. The repository has no judge invitation sender to migrate.
+**Files changed.** `package.json`, `package-lock.json`, `.env.example`, `server/services/emailProvider.js`, `server/services/emailQueue.js`, `server/models/EmailDelivery.js`, `server/routes/emails.js`, `server/test/email.test.js`, `server/test/registration.test.js`, `src/components/events/EmailWorkspace.jsx`, and this status file. Judge invitation delivery was added in the later judging block.
 
 | Verification | Result |
 |---|---|
@@ -289,7 +324,7 @@ Live verification requires a Resend sending key, verified sender domain, and con
 | `npm.cmd run build` | Passed with Vite's main bundle size warning. |
 | Headless Chromium smoke | Passed with mocked SMTP. Verified the Gmail provider badge, effective sender, sender mismatch warning, and sanitized authentication error from **Send Test**. |
 
-**Manual Gmail test.** Confirm two-step verification and generate a fresh App Password for the official account. In the backend environment set `EMAIL_PROVIDER=gmail`, `GMAIL_USER=eventflow21@gmail.com`, `GMAIL_APP_PASSWORD`, and `EMAIL_FROM="EventFlow <eventflow21@gmail.com>"`. Set `EMAIL_REPLY_TO` if replies should go to a separate monitored address. Restart the backend, open an event's **Emails** tab, confirm the active provider and sender, and use **Send Test** from an organizer account whose mailbox you control. Check the inbox and spam folder separately from the acceptance message. Then test a disposable public registration and a selected-recipient campaign. [Google App Password setup](https://support.google.com/accounts/answer/185833)
+**Manual Gmail test.** Confirm two-step verification and generate a fresh App Password for the official account. In the backend environment set `EMAIL_PROVIDER=gmail`, `GMAIL_USER=sender@example.com`, `GMAIL_APP_PASSWORD`, and `EMAIL_FROM="EventFlow <sender@example.com>"`. Set `EMAIL_REPLY_TO` if replies should go to a separate monitored address. Restart the backend, open an event's **Emails** tab, confirm the active provider and sender, and use **Send Test** from an organizer account whose mailbox you control. Check the inbox and spam folder separately from the acceptance message. Then test a disposable public registration and a selected-recipient campaign. [Google App Password setup](https://support.google.com/accounts/answer/185833)
 
 SMTP provider acceptance tracks handoff. Confirm inbox receipt separately. Gmail pacing and cooldowns apply per server process.
 
@@ -313,7 +348,7 @@ SMTP provider acceptance tracks handoff. Confirm inbox receipt separately. Gmail
 ### Operations and compatibility
 
 - Invitations expire after 48 hours. Resend replaces the pending token and is limited to once a minute per invitation. The database stores only its digest. Invitations use the existing provider with a synchronous send so raw tokens stay out of the queue and database. A delivery failure leaves a pending invitation that the organizer can resend.
-- A judge must control the invitation mailbox and sign into the invited account. Judges see participant display names and their own marks only. Certificate downloads through the participant dashboard require a claim link delivered to the registration mailbox and a matching participant session.
+- In that block, judges redeemed invitations using an ordinary account. The release candidate uses passwordless access. Judges see participant display names and their own marks only. Certificate downloads through the participant dashboard require a claim link delivered to the registration mailbox and a matching participant session.
 - `PUBLIC_APP_URL` supplies the public frontend origin for invitations and certificate QR links. Set `CERTIFICATE_CLAIM_SECRET` to a stable, independent random key with at least 32 characters. Rotation invalidates older unclaimed links. Use `CERTIFICATE_FONT_PATH` to supply a font for names outside the built-in font's character coverage. Check the deployed font and representative names visually.
 - PDFKit renders PDFs and JSZip assembles the downloadable ZIP. The database stores metadata instead of PDF files. Large judged rosters are checked against MongoDB document limits before being frozen. Changing a frozen participant's registration email makes that registration ineligible for issuance until the original address is restored. SMTP ambiguity is held for review by the existing queue.
 - Deployment requires a MongoDB replica set with the new indexes, HTTPS, a strong `SESSION_SECRET`, explicit `CORS_ORIGIN` and `VITE_API_URL`, and frontend history fallback. Prefer frontend and API on the same site for the existing session cookie policy. Set `VITE_PUBLIC_APP_URL` to the same frontend origin used by the backend. Keep Gmail sender configuration in the deployment secret store.

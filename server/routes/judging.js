@@ -5,22 +5,17 @@ import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import Event from '../models/Event.js';
 import Registration from '../models/Registration.js';
-import Organizer from '../models/Organizer.js';
 import Evaluation from '../models/Evaluation.js';
-import { requireAuth } from '../middleware/auth.js';
 import { doubleCsrfProtection } from '../middleware/csrf.js';
-import { sendEmail } from '../services/emailProvider.js';
 import { calculateScore, fail, prepareRubric, publicAppUrl } from '../services/judging.js';
 
 export const objectId = z.string().regex(/^[a-f0-9]{24}$/i).transform((value) => value.toLowerCase());
 export const confirmed = z.object({ confirm: z.literal(true) }).strict();
-const invitation = z.object({ name: z.string().trim().min(1).max(120), email: z.email().max(254).transform((value) => value.toLowerCase()) }).strict();
-const acceptance = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
-const start = confirmed.extend({ participants: z.array(objectId).min(1).max(50000) });
+const tokenPattern = /^[a-f0-9]{64}$/;
+const rosterSelection = z.object({ participants: z.array(objectId).max(50000).optional() }).strict();
 const score = z.object({
   marks: z.array(z.object({ criterionId: z.uuid(), value: z.number().nonnegative() }).strict()).max(50),
   notes: z.string().trim().max(2000).optional(),
-  final: z.boolean(),
 }).strict();
 const hash = (token) => createHash('sha256').update(token).digest('hex');
 
@@ -39,7 +34,7 @@ export const endpoint = (handler) => async (req, res, next) => {
 
 export const organizerJudging = express.Router({ mergeParams: true });
 export const judgeRouter = express.Router();
-judgeRouter.use(requireAuth);
+judgeRouter.use((req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
 
 export async function ownedEvent(req, session = null) {
   const event = await Event.findOne({ _id: objectId.parse(req.params.id), organizerId: req.user._id })
@@ -48,7 +43,7 @@ export async function ownedEvent(req, session = null) {
   return event;
 }
 
-function beforeStart(event) {
+function requireEditableSetup(event) {
   if (event.judgingStartedAt || event.status === 'cancelled') {
     fail(409, 'JUDGING_LOCKED', 'Judging setup is locked.');
   }
@@ -57,14 +52,14 @@ function beforeStart(event) {
 function summarize(event, scores) {
   const roster = event.judgingRoster;
   const judges = event.judgeInvitations.map((judge) => {
-    const evaluations = scores.filter((row) => String(row.judgeId) === String(judge.accountId));
+    const evaluations = scores.filter((row) => String(row.judgeId) === String(judge.accountId ?? judge._id));
+    const assigned = Boolean(judge.linkNonce || judge.acceptedAt);
     const submitted = new Set(evaluations.filter((row) => row.status === 'submitted').map((row) => String(row.registrationId)));
     return {
-      id: judge.id, name: judge.name, email: judge.email,
-      acceptedAt: judge.acceptedAt, expiresAt: judge.expiresAt, sentAt: judge.sentAt,
-      assigned: judge.acceptedAt ? roster.length : 0, submitted: submitted.size,
+      id: judge.id, name: judge.name, revokedAt: judge.revokedAt,
+      submittedAll: roster.length > 0 && submitted.size === roster.length,
+      assigned: judge.revokedAt ? submitted.size : assigned ? roster.length : 0, submitted: submitted.size,
       drafts: evaluations.length - submitted.size,
-      pending: judge.acceptedAt ? roster.filter((row) => !submitted.has(String(row.registrationId))).map(({ name }) => name) : [],
     };
   });
   return {
@@ -81,6 +76,8 @@ organizerJudging.get('/', endpoint(async (req, res) => {
   const scores = await Evaluation.find({ eventId: event.id }).select('judgeId registrationId status').lean();
   res.json({
     startedAt: event.judgingStartedAt,
+    participantCount: event.judgingRoster.length,
+    closed: Boolean(event.publishedResults?.publishedAt) || event.status === 'cancelled',
     registrationClosed: event.registrationClosed || event.registrationDeadline <= new Date() || event.status === 'completed',
     participants: rows.map(({ _id, fullName }) => ({ id: _id, name: fullName })),
     ...summarize(event, scores),
@@ -90,173 +87,212 @@ organizerJudging.get('/', endpoint(async (req, res) => {
 organizerJudging.post('/close', doubleCsrfProtection, endpoint(async (req, res) => {
   confirmed.parse(req.body);
   const event = await ownedEvent(req);
-  beforeStart(event);
+  requireEditableSetup(event);
   event.registrationClosed = true;
   await event.save();
   res.json({ ok: true });
 }));
 
-const invitationLimit = rateLimit({ windowMs: 60_000, limit: 10 });
-async function deliverInvitation(event, judge) {
+export const marksheetLimit = rateLimit({ windowMs: 60_000, limit: 10 });
+
+function createMarksheetLink(sheet) {
   const token = randomBytes(32).toString('hex');
-  const url = publicAppUrl('/judge/accept');
+  const url = publicAppUrl('/judge');
   url.hash = token;
-  judge.tokenHash = hash(token);
-  judge.expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
-  judge.sentAt = new Date();
-  await event.save();
-  return sendEmail({
-    to: judge.email, subject: 'EventFlow judge invitation',
-    text: 'You have been invited to judge ' + event.title +
-      '. Sign into EventFlow with the invited email and open this link within 48 hours: ' + url.href,
-    idempotencyKey: 'judge-' + judge.id + '-' + judge.sentAt.getTime(),
-  });
+  sheet.tokenHash = hash(token);
+  sheet.acceptedAt ??= new Date(); // Preserve the ranking engine's legacy assignment marker.
+  sheet.expiresAt = undefined;
+  sheet.revokedAt = undefined;
+  return url.href;
 }
 
-organizerJudging.post('/invitations', invitationLimit, doubleCsrfProtection, endpoint(async (req, res) => {
-  const data = invitation.parse(req.body);
-  const event = await ownedEvent(req);
-  beforeStart(event);
-  if (event.judgeInvitations.length >= 50 || event.judgeInvitations.some(({ email }) => email === data.email)) {
-    fail(409, 'INVITATION_EXISTS', 'This email is already invited or the event judge limit was reached.');
+function requireOpenJudging(event) {
+  if (event.status === 'cancelled' || event.publishedResults?.publishedAt) {
+    fail(409, 'JUDGING_LOCKED', 'Judging is closed.');
   }
-  const judge = event.judgeInvitations.create(data);
-  event.judgeInvitations.push(judge);
-  const delivery = await deliverInvitation(event, event.judgeInvitations.id(judge.id));
-  res.status(201).json({ delivered: delivery.ok });
-}));
+}
 
-organizerJudging.post('/invitations/:judgeId/resend', invitationLimit, doubleCsrfProtection, endpoint(async (req, res) => {
-  const event = await ownedEvent(req);
-  beforeStart(event);
+function findJudge(event, req) {
   const judge = event.judgeInvitations.id(objectId.parse(req.params.judgeId));
-  if (!judge || judge.acceptedAt) fail(409, 'INVITATION_UNAVAILABLE', 'Choose a pending invitation.');
-  if (Date.now() - judge.sentAt.getTime() < 60_000) fail(429, 'RESEND_WAIT', 'Wait one minute before resending.');
-  const delivery = await deliverInvitation(event, judge);
-  res.json({ delivered: delivery.ok });
+  if (!judge) fail(404, 'INVITATION_NOT_FOUND', 'Judge not found.');
+  return judge;
+}
+
+organizerJudging.post('/marksheets', marksheetLimit, doubleCsrfProtection, endpoint(async (req, res) => {
+  const { participants, name } = rosterSelection.extend({ name: z.string().trim().min(1).max(120) }).parse(req.body);
+  const link = await mongoose.connection.transaction(async (session) => {
+    const event = await ownedEvent(req, session);
+    requireOpenJudging(event);
+    if (event.judgeInvitations.length >= 50) fail(409, 'MARKSHEET_LIMIT', 'This event has reached its marksheet limit.');
+    await initializeMarksheet(event, participants, session);
+    const sheet = event.judgeInvitations.create({ name });
+    const url = createMarksheetLink(sheet);
+    event.judgeInvitations.push(sheet);
+    await saveMarksheet(event, session);
+    return { id: sheet.id, url };
+  });
+  res.status(201).json(link);
 }));
 
-organizerJudging.delete('/invitations/:judgeId', doubleCsrfProtection, endpoint(async (req, res) => {
+organizerJudging.post('/marksheets/:judgeId/link', marksheetLimit, doubleCsrfProtection, endpoint(async (req, res) => {
+  const { participants } = rosterSelection.parse(req.body ?? {});
+  const link = await mongoose.connection.transaction(async (session) => {
+    const event = await ownedEvent(req, session);
+    requireOpenJudging(event);
+    const sheet = findJudge(event, req);
+    await initializeMarksheet(event, participants, session);
+    const url = createMarksheetLink(sheet);
+    await saveMarksheet(event, session);
+    return { id: sheet.id, url };
+  });
+  res.json(link);
+}));
+
+organizerJudging.get('/marksheets/:judgeId', endpoint(async (req, res) => {
   const event = await ownedEvent(req);
-  beforeStart(event);
+  const judge = findJudge(event, req);
+  const names = new Map(event.judgingRoster.map((row) => [String(row.registrationId), row.name]));
+  const evaluations = await Evaluation.find({ eventId: event.id, judgeId: judge.accountId ?? judge._id, status: 'submitted' })
+    .select('registrationId marks total notes').lean();
+  res.json({ rubric: event.rubric, evaluations: evaluations.map((row) => ({
+    ...row, name: names.get(String(row.registrationId)),
+  })) });
+}));
+
+organizerJudging.delete('/marksheets/:judgeId', doubleCsrfProtection, endpoint(async (req, res) => {
+  const event = await ownedEvent(req);
   const judge = event.judgeInvitations.id(objectId.parse(req.params.judgeId));
   if (!judge) fail(404, 'INVITATION_NOT_FOUND', 'Invitation not found.');
-  judge.deleteOne();
+  if (judge.revokedAt) fail(409, 'INVITATION_UNAVAILABLE', 'Judge access is already revoked.');
+  judge.revokedAt = new Date();
+  judge.tokenHash = undefined;
   await event.save();
   res.json({ ok: true });
 }));
 
-organizerJudging.post('/start', doubleCsrfProtection, endpoint(async (req, res) => {
-  const { participants } = start.parse(req.body);
-  await mongoose.connection.transaction(async (session) => {
-    const event = await ownedEvent(req, session);
-    beforeStart(event);
-    if (!['published', 'completed'].includes(event.status) ||
-        (!event.registrationClosed && event.registrationDeadline > new Date() && event.status !== 'completed')) {
-      fail(409, 'REGISTRATION_OPEN', 'Publish the event and close registration before starting judging.');
+function requireFrozenMarksheet(event) {
+  if (!event.judgingStartedAt || !event.judgingRoster.length) {
+    fail(409, 'MARKSHEET_SETUP_REQUIRED', 'This older marksheet needs setup. Ask your organizer to select a roster and prepare the link.');
+  }
+}
+
+async function initializeMarksheet(event, participants, session) {
+  if (event.judgingStartedAt) {
+    requireFrozenMarksheet(event);
+    const supplied = new Set(participants);
+    if (participants && (participants.length !== event.judgingRoster.length ||
+      supplied.size !== participants.length ||
+      event.judgingRoster.some(({ registrationId }) => !supplied.has(String(registrationId))))) {
+      fail(409, 'ROSTER_LOCKED', 'Another marksheet already locked the participant roster. Refresh before adding a judge.');
     }
-    if (!event.judgeInvitations.some(({ acceptedAt }) => acceptedAt)) {
-      fail(409, 'NO_JUDGES', 'At least one judge must accept an invitation.');
-    }
-    const acceptedAccounts = event.judgeInvitations.filter(({ acceptedAt }) => acceptedAt).map(({ accountId }) => accountId);
-    const activeAccounts = await Organizer.countDocuments({ _id: { $in: acceptedAccounts }, status: { $ne: 'suspended' } }).session(session);
-    if (activeAccounts !== acceptedAccounts.length) fail(409, 'JUDGES_INACTIVE', 'Revoke access for unavailable judge accounts before starting.');
-    const eligible = await Registration.find({ eventId: event.id, _id: { $in: participants }, status: 'active' })
-      .select('fullName email').session(session).lean();
-    if (eligible.length !== participants.length) fail(409, 'INVALID_ASSIGNMENTS', 'Select distinct eligible participants.');
-    event.rubric = prepareRubric(event.rubric, true);
-    event.judgingRoster = eligible.map(({ _id, fullName, email }) => ({ registrationId: _id, name: fullName, email }));
-    for (const judge of event.judgeInvitations) judge.tokenHash = undefined;
-    event.registrationClosed = true;
-    event.judgingStartedAt = new Date();
-    const futureRanking = event.judgingRoster.map(({ registrationId, name }) => ({ registrationId, name, score: 100, rank: 50000 }));
-    const size = mongoose.mongo.BSON.calculateObjectSize(event.toObject()) +
-      mongoose.mongo.BSON.calculateObjectSize({ rows: futureRanking }) + futureRanking.length * 48;
-    if (size > 15 * 1024 * 1024) {
-      fail(409, 'ROSTER_TOO_LARGE', 'Select a smaller judging roster to keep the frozen roster and results within storage limits.');
-    }
-    await event.save();
+    return;
+  }
+  if (!['published', 'completed'].includes(event.status)) {
+    fail(409, 'EVENT_NOT_PUBLISHED', 'Publish this event before creating a marksheet.');
+  }
+  if (!event.registrationClosed && event.registrationDeadline > new Date() && event.status !== 'completed') {
+    fail(409, 'REGISTRATION_OPEN', 'Close registration before creating a marksheet.');
+  }
+  if (!participants?.length) fail(400, 'PARTICIPANTS_REQUIRED', 'Select at least one eligible participant.');
+  const eligible = await Registration.find({ eventId: event.id, _id: { $in: participants }, status: 'active' })
+    .select('fullName email').session(session).lean();
+  if (eligible.length !== participants.length) fail(409, 'INVALID_ASSIGNMENTS', 'Select distinct eligible participants.');
+  event.rubric = prepareRubric(event.rubric, true);
+  const byId = new Map(eligible.map((row) => [String(row._id), row]));
+  event.judgingRoster = participants.map((id) => {
+    const { _id, fullName, email } = byId.get(id);
+    return { registrationId: _id, name: fullName, email };
   });
-  res.json({ ok: true });
-}));
+  event.registrationClosed = true;
+  event.judgingStartedAt = new Date();
+}
 
-judgeRouter.post('/accept', rateLimit({ windowMs: 60_000, limit: 20 }), doubleCsrfProtection, endpoint(async (req, res) => {
-  const { token } = acceptance.parse(req.body);
-  const match = { email: req.user.email, tokenHash: hash(token), expiresAt: { $gt: new Date() }, acceptedAt: null };
-  const event = await Event.findOneAndUpdate({
-    judgingStartedAt: null, status: { $ne: 'cancelled' }, judgeInvitations: { $elemMatch: match },
-  }, {
-    $set: { 'judgeInvitations.$.acceptedAt': new Date(), 'judgeInvitations.$.accountId': req.user._id },
-    $unset: { 'judgeInvitations.$.tokenHash': 1 },
-    $inc: { __v: 1 },
-  }).select('_id');
-  if (!event) fail(409, 'INVITATION_UNAVAILABLE', 'This invitation is unavailable. Sign in with the invited email or ask the organizer for a new invitation.');
-  res.json({ ok: true });
-}));
+async function saveMarksheet(event, session) {
+  const futureRanking = event.judgingRoster.map(({ registrationId, name }) => ({ registrationId, name, score: 100, rank: 50000 }));
+  const size = mongoose.mongo.BSON.calculateObjectSize(event.toObject()) +
+    mongoose.mongo.BSON.calculateObjectSize({ rows: futureRanking }) + futureRanking.length * 48;
+  if (size > 15 * 1024 * 1024) {
+    fail(409, 'ROSTER_TOO_LARGE', 'Select a smaller roster to keep the marksheets and results within storage limits.');
+  }
+  await event.save({ session });
+}
 
-const judgeFilter = (req) => ({
-  status: { $ne: 'cancelled' },
-  judgeInvitations: { $elemMatch: { accountId: req.user._id, acceptedAt: { $ne: null } } },
-});
-async function assignedEvent(req) {
-  const event = await Event.findOne({ ...judgeFilter(req), _id: objectId.parse(req.params.id) })
-    .select('+judgingRoster');
-  if (!event) fail(404, 'EVENT_NOT_FOUND', 'Assigned event not found.');
+async function assignedEvent(req, session = null) {
+  const token = req.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
+  if (!tokenPattern.test(token ?? '')) fail(401, 'MARKSHEET_REQUIRED', 'Open the private marksheet link from your organizer.');
+  const tokenHash = hash(token);
+  const event = await Event.findOne({ judgeInvitations: { $elemMatch: {
+    tokenHash, revokedAt: null, expiresAt: null,
+  } } }).select('+judgeInvitations +judgingRoster +publishedResults').session(session);
+  const invite = event?.judgeInvitations.find((judge) => judge.tokenHash === tokenHash && !judge.revokedAt);
+  if (!invite) fail(404, 'MARKSHEET_UNAVAILABLE', 'This marksheet link is invalid or disabled. Ask your organizer for a current link.');
+  requireFrozenMarksheet(event);
+  req.judgeId = invite.accountId ?? invite._id;
+  req.judgeName = invite.name;
   return event;
 }
 
-judgeRouter.get('/events', endpoint(async (req, res) => {
-  const events = await Event.find(judgeFilter(req)).select('title description startDate endDate judgingStartedAt');
-  res.json({ events });
-}));
-
-judgeRouter.get('/events/:id', endpoint(async (req, res) => {
+judgeRouter.get('/marksheet', endpoint(async (req, res) => {
   const event = await assignedEvent(req);
-  const evaluations = await Evaluation.find({ eventId: event.id, judgeId: req.user._id })
+  const evaluations = await Evaluation.find({ eventId: event.id, judgeId: req.judgeId })
     .select('registrationId marks total notes status').lean();
   res.json({ event: {
-    id: event.id, title: event.title, description: event.description, startedAt: event.judgingStartedAt,
+    judgeName: req.judgeName, closed: Boolean(event.publishedResults?.publishedAt) || event.status === 'cancelled',
+    title: event.title, description: event.description,
     startDate: event.startDate, endDate: event.endDate,
-    rubric: event.judgingStartedAt ? event.rubric : [],
+    rubric: event.rubric,
     roster: event.judgingRoster.map(({ registrationId, name }) => ({ registrationId, name })),
   }, evaluations });
 }));
 
-judgeRouter.put('/events/:id/evaluations/:registrationId', doubleCsrfProtection, endpoint(async (req, res) => {
+async function writableAssignment(req, session) {
+  const event = await assignedEvent(req, session);
+  requireOpenJudging(event);
+  // Serialize scoring with event revocation and publication.
+  await Event.updateOne({ _id: event.id }, { $inc: { __v: 1 } }, { session, timestamps: false });
+  return event;
+}
+
+judgeRouter.put('/marksheet/evaluations/:registrationId', endpoint(async (req, res) => {
   const payload = score.parse(req.body);
-  const event = await assignedEvent(req);
   const registrationId = objectId.parse(req.params.registrationId);
-  if (!event.judgingStartedAt || !event.judgingRoster.some((row) => String(row.registrationId) === registrationId)) {
-    fail(404, 'ASSIGNMENT_NOT_FOUND', 'This participant is outside your judging assignments.');
-  }
-  const total = calculateScore(event.rubric, payload.marks, payload.final);
-  const key = { eventId: event.id, judgeId: req.user._id, registrationId };
   await Evaluation.init();
-  const existing = await Evaluation.findOne(key).select('status');
-  if (existing?.status === 'submitted') fail(409, 'SCORE_LOCKED', 'This evaluation has already been submitted.');
-  const fields = { marks: payload.marks, notes: payload.notes ?? '', total, status: payload.final ? 'submitted' : 'draft' };
-  if (payload.final) fields.submittedAt = new Date();
-  const saved = await Evaluation.findOneAndUpdate({ ...key, status: 'draft' }, { $set: fields }, {
-    upsert: !existing, returnDocument: 'after',
+  const evaluation = await mongoose.connection.transaction(async (session) => {
+    const event = await writableAssignment(req, session);
+    if (!event.judgingRoster.some((row) => String(row.registrationId) === registrationId)) {
+      fail(404, 'ASSIGNMENT_NOT_FOUND', 'This participant is outside your judging assignments.');
+    }
+    const total = calculateScore(event.rubric, payload.marks, false);
+    const key = { eventId: event.id, judgeId: req.judgeId, registrationId };
+    const existing = await Evaluation.findOne(key).select('status').session(session);
+    if (existing?.status === 'submitted') fail(409, 'SCORE_LOCKED', 'This evaluation has already been submitted.');
+    const fields = { marks: payload.marks, notes: payload.notes ?? '', total, status: 'draft' };
+    const saved = await Evaluation.findOneAndUpdate({ ...key, status: 'draft' }, { $set: fields }, {
+      upsert: !existing, returnDocument: 'after', session,
+    });
+    if (!saved) fail(409, 'SCORE_LOCKED', 'This evaluation has already been submitted.');
+    return saved;
   });
-  if (!saved) fail(409, 'SCORE_LOCKED', 'This evaluation has already been submitted.');
-  res.json({ evaluation: saved });
+  res.json({ evaluation });
 }));
 
-judgeRouter.post('/events/:id/submit-all', doubleCsrfProtection, endpoint(async (req, res) => {
+judgeRouter.post('/marksheet/submit', endpoint(async (req, res) => {
   confirmed.parse(req.body);
-  const event = await assignedEvent(req);
-  if (!event.judgingStartedAt) fail(409, 'JUDGING_PENDING', 'Judging has not started.');
-  const filter = { eventId: event.id, judgeId: req.user._id, registrationId: { $in: event.judgingRoster.map((row) => row.registrationId) } };
   await mongoose.connection.transaction(async (session) => {
+    const event = await writableAssignment(req, session);
+    const filter = { eventId: event.id, judgeId: req.judgeId, registrationId: { $in: event.judgingRoster.map((row) => row.registrationId) } };
     const rows = await Evaluation.find(filter).session(session);
     if (rows.length !== event.judgingRoster.length) fail(409, 'INCOMPLETE_MARKS', 'Save a complete scorecard for every assigned participant first.');
-    for (const row of rows.filter(({ status }) => status === 'draft')) {
-      row.total = calculateScore(event.rubric, row.marks, true);
-      row.status = 'submitted';
-      row.submittedAt = new Date();
-      await row.save({ session });
-    }
+    const drafts = rows.filter(({ status }) => status === 'draft');
+    if (!drafts.length) fail(409, 'SCORE_LOCKED', 'This marksheet has already been submitted.');
+    const submittedAt = new Date();
+    const operations = drafts.map((row) => ({
+      updateOne: {
+        filter: { _id: row._id, status: 'draft' },
+        update: { $set: { total: calculateScore(event.rubric, row.marks, true), status: 'submitted', submittedAt } },
+      },
+    }));
+    await Evaluation.bulkWrite(operations, { session });
   });
   res.json({ ok: true });
 }));

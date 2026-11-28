@@ -11,8 +11,8 @@ import EmailCampaign from '../models/EmailCampaign.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { doubleCsrfProtection } from '../middleware/csrf.js';
 import { confirmed, endpoint, objectId, ownedEvent } from './judging.js';
-import { certificatePdf, certificateType, checkClaimCode, claimCode } from '../services/certificates.js';
-import { fail, publicAppUrl } from '../services/judging.js';
+import { certificatePdf, certificateType, checkClaimCode, claimCode, validCertificateLogo, verificationUrl } from '../services/certificates.js';
+import { fail } from '../services/judging.js';
 import { kickEmailQueue, retryFailedCampaignDeliveries, isEmailRetryHeld } from '../services/emailQueue.js';
 
 export const organizerCertificates = express.Router({ mergeParams: true });
@@ -26,8 +26,9 @@ const templateInput = z.object({
   participationWording: z.string().trim().min(1).max(320),
   winnerWording: z.string().trim().min(1).max(320),
   signatory: z.string().trim().max(120),
+  logo: z.string().max(56000).regex(/^[A-Za-z0-9+/]*={0,2}$/).refine(validCertificateLogo).optional(),
 }).strict();
-const selection = confirmed.extend({ participants: z.array(objectId).min(1).max(50000) });
+const selection = confirmed.extend({ participants: z.array(objectId).min(1).max(250) });
 const send = confirmed.extend({ certificates: z.array(publicId).min(1).max(50000).optional() });
 const writeLimit = rateLimit({ windowMs: 60_000, limit: 20 });
 const publicLimit = rateLimit({ windowMs: 60_000, limit: 100 });
@@ -50,9 +51,10 @@ async function eligibleRows(event, session = null) {
   }).select('fullName email').session(session).lean();
   return roster ? rows.filter(({ _id, email }) => roster.get(String(_id)) === email) : rows;
 }
-function metadata(certificate) {
-  const { publicId, recipientName, eventName, issuer, rank, issuedAt } = certificate;
-  return { publicId, name: recipientName, eventName, issuer, rank, issuedAt, type: certificateType(certificate) };
+export function certificateMetadata(certificate) {
+  const { publicId, recipientName, eventName, eventDate, eventType, issuer, rank, issuedAt, wording, revokedAt } = certificate;
+  return { publicId, name: recipientName, eventName, eventDate, eventType, issuer, rank, issuedAt,
+    achievement: wording, type: certificateType(certificate), status: certificate.status ?? 'valid', revokedAt };
 }
 async function sendPdf(res, certificate) {
   res.set('Cache-Control', 'private, no-store').attachment('eventflow-' + certificate.publicId + '.pdf')
@@ -75,7 +77,7 @@ organizerCertificates.get('/', endpoint(async (req, res) => {
     certificates: certificates.map((row) => {
       const delivery = deliveryByCertificate.get(String(row._id));
       return {
-        ...metadata(row), registrationId: row.registrationId,
+        ...certificateMetadata(row), registrationId: row.registrationId,
         delivery: delivery ? { status: isEmailRetryHeld(delivery) ? 'needs_review' : delivery.status, attempts: delivery.attemptCount } : null,
       };
     }),
@@ -89,10 +91,21 @@ organizerCertificates.put('/template', doubleCsrfProtection, endpoint(async (req
   res.json({ ok: true });
 }));
 
+organizerCertificates.post('/preview', writeLimit, doubleCsrfProtection, endpoint(async (req, res) => {
+  const event = await ownedEvent(req);
+  const { winner, template: config } = z.object({ winner: z.boolean(), template: templateInput }).strict().parse(req.body);
+  const pdf = await certificatePdf({
+    recipientName: 'Sample Participant', eventName: event.title, eventDate: event.startDate,
+    issuer: config.issuer, signatory: config.signatory, logo: config.logo, issuedAt: new Date(),
+    rank: winner ? 1 : undefined, wording: winner ? config.winnerWording : config.participationWording,
+  }, { preview: true });
+  res.set('Cache-Control', 'private, no-store').attachment('eventflow-certificate-preview.pdf').type('application/pdf').send(pdf);
+}));
+
 organizerCertificates.post('/issue', writeLimit, doubleCsrfProtection, endpoint(async (req, res) => {
   const { participants } = selection.parse(req.body);
   await Certificate.init();
-  const issued = await mongoose.connection.transaction(async (session) => {
+  const issue = () => mongoose.connection.transaction(async (session) => {
     const event = await ownedEvent(req, session);
     const reason = eligibility(event);
     if (reason) fail(409, 'CERTIFICATES_UNAVAILABLE', reason);
@@ -113,16 +126,25 @@ organizerCertificates.post('/issue', writeLimit, doubleCsrfProtection, endpoint(
       const certificate = new Certificate({
         eventId: event.id, registrationId: row._id, recipientName: entry?.name ?? row.fullName,
         recipientEmail: row.email, eventName: event.publishedResults?.title ?? event.title, eventDate: event.startDate,
-        issuer: config.issuer, signatory: config.signatory, rank, issuedAt,
+        issuer: config.issuer, signatory: config.signatory, logo: config.logo, rank, issuedAt,
+        eventType: event.type, organizerName: req.user.name, organizerId: req.user._id, renderingVersion: 2,
         wording: rank ? config.winnerWording : config.participationWording,
       });
-      certificate.verificationUrl = publicAppUrl('/verify/' + certificate.publicId).href;
+      certificate.verificationUrl = verificationUrl(certificate.publicId);
       return certificate.toObject();
     });
     if (records.length) await Certificate.insertMany(records, { session });
     return records.length;
   });
-  res.json({ issued });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const issued = await issue();
+      return res.json({ issued });
+    } catch (error) {
+      const identifierCollision = error.keyPattern?.publicId || /index: publicId_1\b/.test(error.message ?? '');
+      if (attempt >= 2 || error.code !== 11000 || !identifierCollision) throw error;
+    }
+  }
 }));
 
 organizerCertificates.get('/zip', writeLimit, endpoint(async (req, res) => {
@@ -156,7 +178,7 @@ organizerCertificates.post('/email', writeLimit, doubleCsrfProtection, endpoint(
   await EmailDelivery.init();
   const queued = await mongoose.connection.transaction(async (session) => {
     const certificates = await Certificate.find({
-      eventId: event.id, ...(selected ? { publicId: { $in: selected } } : {}),
+      eventId: event.id, status: { $ne: 'revoked' }, ...(selected ? { publicId: { $in: selected } } : {}),
     }).session(session).lean();
     if (selected && certificates.length !== selected.length) fail(400, 'INVALID_CERTIFICATES', 'Select issued certificates for this event.');
     if (!certificates.length) return 0;
@@ -196,9 +218,10 @@ organizerCertificates.post('/retry', writeLimit, doubleCsrfProtection, endpoint(
 }));
 
 publicCertificates.get('/verify/:publicId', publicLimit, endpoint(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const certificate = await Certificate.findOne({ publicId: publicId.parse(req.params.publicId) }).lean();
   if (!certificate) fail(404, 'CERTIFICATE_NOT_FOUND', 'Certificate not found.');
-  res.json(metadata(certificate));
+  res.set('Cache-Control', 'no-store').json(certificateMetadata(certificate));
 }));
 
 participantCertificates.get('/', endpoint(async (req, res) => {
@@ -209,7 +232,7 @@ participantCertificates.get('/', endpoint(async (req, res) => {
   const slugs = new Map(events.map(({ _id, slug }) => [String(_id), slug]));
   res.set('Cache-Control', 'private, no-store').json({
     certificates: certificates.map((certificate) => ({
-      ...metadata(certificate), resultSlug: slugs.get(String(certificate.eventId)),
+      ...certificateMetadata(certificate), resultSlug: slugs.get(String(certificate.eventId)),
     })),
   });
 }));

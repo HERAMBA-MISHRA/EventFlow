@@ -38,7 +38,7 @@ export function CTASection() {
     <section 
       ref={ctaRef}
       id="cta" 
-      className="py-24 md:py-36 bg-[#FCFAF8] relative overflow-hidden"
+      className="py-24 md:py-36 bg-brand-bg relative overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
@@ -76,7 +76,7 @@ export function CTASection() {
                 size="xl"
                 icon={ArrowRight}
                 iconPosition="right"
-                className="w-full sm:w-auto shadow-2xl text-[#E64B24]"
+                className="w-full sm:w-auto shadow-2xl text-brand-accent"
               >
                 Get Started
               </Button>
@@ -102,7 +102,7 @@ export function CTASection() {
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-300" />
-                <span>Instant judge & team portals</span>
+                <span>Passwordless judge access</span>
               </div>
             </div>
 

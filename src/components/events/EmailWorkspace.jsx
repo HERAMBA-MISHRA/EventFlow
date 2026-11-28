@@ -26,7 +26,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
 const inputCls =
-  'w-full rounded-xl border border-[#EBE6E2] bg-[#FCFAF8] px-3.5 py-2.5 text-sm text-[#091B39] focus:border-[#E64B24] focus:outline-none';
+  'w-full rounded-xl border border-brand-border bg-brand-bg px-3.5 py-2.5 text-sm text-brand-text focus:border-[#E64B24] focus:outline-none';
 
 const statusBadgeVariant = {
   pending: 'gray',
@@ -366,9 +366,9 @@ export function EmailWorkspace({ event }) {
 
   if (loading) {
     return (
-      <div className="bg-white rounded-3xl border border-[#EBE6E2] p-12 flex flex-col items-center justify-center space-y-3">
-        <Loader2 className="w-7 h-7 text-[#E64B24] animate-spin" />
-        <p className="text-sm font-medium text-[#414755]">Loading email workspace...</p>
+      <div className="bg-brand-surface rounded-3xl border border-brand-border p-12 flex flex-col items-center justify-center space-y-3">
+        <Loader2 className="w-7 h-7 text-brand-accent animate-spin" />
+        <p className="text-sm font-medium text-brand-muted">Loading email workspace...</p>
       </div>
     );
   }
@@ -376,21 +376,21 @@ export function EmailWorkspace({ event }) {
   return (
     <div className="space-y-6">
       {/* Provider & Auto-Confirmation Overview */}
-      <div className="bg-white rounded-3xl border border-[#EBE6E2] p-6 shadow-xs space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EBE6E2] pb-5">
+      <div className="bg-brand-surface rounded-3xl border border-brand-border p-6 shadow-xs space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-brand-border pb-5">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-xl font-bold text-[#091B39]">Event Email Communication</h3>
+              <h3 className="text-xl font-bold text-brand-text">Event Email Communication</h3>
               {provider && (
                 <Badge variant={provider.configured ? 'success' : 'gold'} size="sm">
                   {providerLabel} · {provider.configured ? 'Configured' : 'Provider Not Configured'}
                 </Badge>
               )}
             </div>
-            <p className="text-xs text-[#414755]">
+            <p className="text-xs text-brand-muted">
               Manage reusable templates, automatic registration confirmations, and tracked participant campaigns.
             </p>
-            {provider?.from && <p className="mt-1 text-xs text-[#414755]">Sender {provider.from}</p>}
+            {provider?.from && <p className="mt-1 text-xs text-brand-muted">Sender {provider.from}</p>}
             {provider?.configurationWarning && (
               <p className="rounded-xl bg-amber-50 px-3 py-2 mt-2 text-xs text-amber-800">{provider.configurationWarning}</p>
             )}
@@ -402,10 +402,10 @@ export function EmailWorkspace({ event }) {
             )}
           </div>
 
-          <div className="flex items-center gap-3 bg-[#FCFAF8] border border-[#EBE6E2] rounded-2xl px-4 py-2.5">
+          <div className="flex items-center gap-3 bg-brand-bg border border-brand-border rounded-2xl px-4 py-2.5">
             <div className="text-right">
-              <span className="text-xs font-bold text-[#091B39] block">Auto-Confirm Registrations</span>
-              <span className="text-[11px] text-[#414755]">
+              <span className="text-xs font-bold text-brand-text block">Auto-Confirm Registrations</span>
+              <span className="text-[0.6875rem] text-brand-muted">
                 {overview?.autoConfirmEmail ? 'Sends on public signup' : 'Disabled for new signups'}
               </span>
             </div>
@@ -428,9 +428,9 @@ export function EmailWorkspace({ event }) {
             { label: 'Provider Accepted', value: overview?.stats?.accepted ?? 0 },
             { label: 'Failed', value: overview?.stats?.failed ?? 0 },
           ].map((item) => (
-            <div key={item.label} className="rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] p-3.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#414755] block">{item.label}</span>
-              <span className="text-2xl font-extrabold text-[#091B39] font-mono">{item.value}</span>
+            <div key={item.label} className="rounded-2xl bg-brand-bg border border-brand-border p-3.5">
+              <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-brand-muted block">{item.label}</span>
+              <span className="text-2xl font-extrabold text-brand-text font-mono">{item.value}</span>
             </div>
           ))}
         </div>
@@ -482,9 +482,9 @@ export function EmailWorkspace({ event }) {
       {/* Sub-tab 1: Compose & Send */}
       {subTab === 'compose' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white rounded-3xl border border-[#EBE6E2] p-6 shadow-xs space-y-5">
+          <div className="lg:col-span-2 bg-brand-surface rounded-3xl border border-brand-border p-6 shadow-xs space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="block space-y-1 text-xs font-bold text-[#091B39]">
+              <label className="block space-y-1 text-xs font-bold text-brand-text">
                 <span>LOAD TEMPLATE</span>
                 <select
                   className={inputCls}
@@ -500,7 +500,7 @@ export function EmailWorkspace({ event }) {
                 </select>
               </label>
 
-              <label className="block space-y-1 text-xs font-bold text-[#091B39]">
+              <label className="block space-y-1 text-xs font-bold text-brand-text">
                 <span>CAMPAIGN NAME</span>
                 <input
                   className={inputCls}
@@ -512,7 +512,7 @@ export function EmailWorkspace({ event }) {
               </label>
             </div>
 
-            <label className="block space-y-1 text-xs font-bold text-[#091B39]">
+            <label className="block space-y-1 text-xs font-bold text-brand-text">
               <span>EMAIL SUBJECT</span>
               <input
                 className={inputCls}
@@ -525,8 +525,8 @@ export function EmailWorkspace({ event }) {
 
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#091B39]">EMAIL BODY</span>
-                <span className="text-[11px] text-[#414755]">Click a placeholder to insert:</span>
+                <span className="text-xs font-bold text-brand-text">EMAIL BODY</span>
+                <span className="text-[0.6875rem] text-brand-muted">Click a placeholder to insert:</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {EMAIL_PLACEHOLDERS.map((p) => (
@@ -534,7 +534,7 @@ export function EmailWorkspace({ event }) {
                     key={p.key}
                     type="button"
                     onClick={() => insertPlaceholder(p.key, 'compose')}
-                    className="px-2.5 py-1 rounded-full bg-[#FCFAF8] border border-[#EBE6E2] hover:border-[#E64B24] text-[11px] font-mono text-[#091B39] hover:text-[#E64B24] transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-full bg-brand-bg border border-brand-border hover:border-[#E64B24] text-[0.6875rem] font-mono text-brand-text hover:text-brand-accent transition-colors cursor-pointer"
                   >
                     {`{{${p.key}}}`}
                   </button>
@@ -551,10 +551,10 @@ export function EmailWorkspace({ event }) {
             </div>
 
             {/* Recipient Selection */}
-            <div className="rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] p-4 space-y-4">
+            <div className="rounded-2xl bg-brand-bg border border-brand-border p-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs font-bold text-[#091B39] uppercase tracking-wider flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#E64B24]" />
+                <h4 className="text-xs font-bold text-brand-text uppercase tracking-wider flex items-center gap-2">
+                  <Users className="w-4 h-4 text-brand-accent" />
                   Recipients (Cancelled participants excluded)
                 </h4>
                 <Badge variant="navy" size="sm">
@@ -575,7 +575,7 @@ export function EmailWorkspace({ event }) {
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       recipientScope === opt.id
                         ? 'bg-[#E64B24] text-white border-[#E64B24]'
-                        : 'bg-white text-[#091B39] border-[#EBE6E2] hover:border-[#E64B24]/40'
+                        : 'bg-brand-surface text-brand-text border-brand-border hover:border-[#E64B24]/40'
                     }`}
                   >
                     {opt.label}
@@ -592,14 +592,14 @@ export function EmailWorkspace({ event }) {
                     onChange={(e) => setRecipientSearch(e.target.value)}
                   />
                   {recipientScope === 'selected' && (
-                    <div className="max-h-48 overflow-y-auto rounded-xl border border-[#EBE6E2] bg-white divide-y divide-[#EBE6E2]">
+                    <div className="max-h-48 overflow-y-auto rounded-xl border border-brand-border bg-brand-surface divide-y divide-brand-border">
                       {filteredParticipants.length === 0 ? (
-                        <p className="p-3 text-xs text-[#414755]">No active participants match your search.</p>
+                        <p className="p-3 text-xs text-brand-muted">No active participants match your search.</p>
                       ) : (
                         filteredParticipants.map((p) => {
                           const checked = selectedIds.has(p.id);
                           return (
-                            <label key={p.id} className="flex items-center gap-3 px-3 py-2 text-xs hover:bg-[#FCFAF8] cursor-pointer">
+                            <label key={p.id} className="flex items-center gap-3 px-3 py-2 text-xs hover:bg-brand-bg cursor-pointer">
                               <input
                                 type="checkbox"
                                 checked={checked}
@@ -610,8 +610,8 @@ export function EmailWorkspace({ event }) {
                                   setSelectedIds(next);
                                 }}
                               />
-                              <span className="font-semibold text-[#091B39]">{p.fullName}</span>
-                              <span className="text-[#414755] truncate">{p.email}</span>
+                              <span className="font-semibold text-brand-text">{p.fullName}</span>
+                              <span className="text-brand-muted truncate">{p.email}</span>
                             </label>
                           );
                         })
@@ -656,12 +656,12 @@ export function EmailWorkspace({ event }) {
           </div>
 
           {/* Personalized Preview Card */}
-          <div className="bg-white rounded-3xl border border-[#EBE6E2] p-6 shadow-xs space-y-4">
-            <h4 className="text-sm font-bold text-[#091B39] flex items-center gap-2">
-              <Eye className="w-4 h-4 text-[#E64B24]" />
+          <div className="bg-brand-surface rounded-3xl border border-brand-border p-6 shadow-xs space-y-4">
+            <h4 className="text-sm font-bold text-brand-text flex items-center gap-2">
+              <Eye className="w-4 h-4 text-brand-accent" />
               Personalized Preview
             </h4>
-            <label className="block space-y-1 text-xs font-semibold text-[#414755]">
+            <label className="block space-y-1 text-xs font-semibold text-brand-muted">
               <span>Preview with participant</span>
               <select
                 className={inputCls}
@@ -687,25 +687,25 @@ export function EmailWorkspace({ event }) {
             </Button>
 
             {previewResult ? (
-              <div className="rounded-2xl border border-[#EBE6E2] bg-[#FCFAF8] p-4 space-y-3 text-xs">
+              <div className="rounded-2xl border border-brand-border bg-brand-bg p-4 space-y-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant={previewResult.isSample ? 'gold' : 'success'} size="sm">
                     {previewResult.isSample ? 'Sample Data' : 'Actual Participant'}
                   </Badge>
-                  <span className="text-[#414755] truncate">{previewResult.preview.recipientEmail}</span>
+                  <span className="text-brand-muted truncate">{previewResult.preview.recipientEmail}</span>
                 </div>
                 <div>
-                  <span className="font-bold text-[#091B39] block">Subject:</span>
-                  <p className="text-[#091B39] font-medium">{previewResult.preview.subject}</p>
+                  <span className="font-bold text-brand-text block">Subject:</span>
+                  <p className="text-brand-text font-medium">{previewResult.preview.subject}</p>
                 </div>
-                <div className="border-t border-[#EBE6E2] pt-2">
-                  <p className="whitespace-pre-wrap text-[#414755] leading-relaxed">
+                <div className="border-t border-brand-border pt-2">
+                  <p className="whitespace-pre-wrap text-brand-muted leading-relaxed">
                     {previewResult.preview.text}
                   </p>
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-[#414755] leading-relaxed">
+              <p className="text-xs text-brand-muted leading-relaxed">
                 Click <strong>Generate Personalized Preview</strong> to inspect how placeholders resolve before sending.
               </p>
             )}
@@ -716,23 +716,23 @@ export function EmailWorkspace({ event }) {
       {/* Campaign Confirmation Dialog */}
       {confirmOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#EBE6E2] max-w-md w-full p-6 shadow-xl space-y-4">
-            <h4 className="text-lg font-bold text-[#091B39]">Confirm Email Campaign</h4>
-            <p className="text-xs text-[#414755] leading-relaxed">
+          <div className="bg-brand-surface rounded-3xl border border-brand-border max-w-md w-full p-6 shadow-xl space-y-4">
+            <h4 className="text-lg font-bold text-brand-text">Confirm Email Campaign</h4>
+            <p className="text-xs text-brand-muted leading-relaxed">
               Each participant receives an individual email — recipient addresses are never shared in To or CC fields.
             </p>
-            <dl className="rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] p-4 space-y-2 text-xs">
+            <dl className="rounded-2xl bg-brand-bg border border-brand-border p-4 space-y-2 text-xs">
               <div>
-                <dt className="font-bold text-[#091B39]">Campaign Name</dt>
-                <dd className="text-[#414755]">{campaignName.trim() || `Campaign — ${event.title}`}</dd>
+                <dt className="font-bold text-brand-text">Campaign Name</dt>
+                <dd className="text-brand-muted">{campaignName.trim() || `Campaign — ${event.title}`}</dd>
               </div>
               <div>
-                <dt className="font-bold text-[#091B39]">Subject</dt>
-                <dd className="text-[#414755]">{subject}</dd>
+                <dt className="font-bold text-brand-text">Subject</dt>
+                <dd className="text-brand-muted">{subject}</dd>
               </div>
               <div>
-                <dt className="font-bold text-[#091B39]">Exact Recipients</dt>
-                <dd className="text-[#E64B24] font-bold">{exactRecipientCount} active participant(s)</dd>
+                <dt className="font-bold text-brand-text">Exact Recipients</dt>
+                <dd className="text-brand-accent font-bold">{exactRecipientCount} active participant(s)</dd>
               </div>
             </dl>
             <div className="flex justify-end gap-2 pt-2">
@@ -751,7 +751,7 @@ export function EmailWorkspace({ event }) {
       {subTab === 'templates' && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <h4 className="text-base font-bold text-[#091B39]">Event Email Templates</h4>
+            <h4 className="text-base font-bold text-brand-text">Event Email Templates</h4>
             <Button
               size="sm"
               variant="primary"
@@ -771,9 +771,9 @@ export function EmailWorkspace({ event }) {
           </div>
 
           {editingTemplate && (
-            <form onSubmit={handleSaveTemplate} className="bg-white rounded-3xl border border-[#EBE6E2] p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-[#EBE6E2] pb-3">
-                <h5 className="font-bold text-[#091B39]">
+            <form onSubmit={handleSaveTemplate} className="bg-brand-surface rounded-3xl border border-brand-border p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between border-b border-brand-border pb-3">
+                <h5 className="font-bold text-brand-text">
                   {editingTemplate._id ? 'Edit Email Template' : 'Create Email Template'}
                 </h5>
                 <Button size="sm" variant="ghost" onClick={() => { setEditingTemplate(null); setTemplatePreview(null); }}>
@@ -782,7 +782,7 @@ export function EmailWorkspace({ event }) {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="block space-y-1 text-xs font-bold text-[#091B39]">
+                <label className="block space-y-1 text-xs font-bold text-brand-text">
                   <span>TEMPLATE NAME</span>
                   <input
                     required
@@ -792,7 +792,7 @@ export function EmailWorkspace({ event }) {
                     onChange={(e) => setEditingTemplate({ ...editingTemplate, name: e.target.value })}
                   />
                 </label>
-                <label className="block space-y-1 text-xs font-bold text-[#091B39]">
+                <label className="block space-y-1 text-xs font-bold text-brand-text">
                   <span>PURPOSE / TYPE</span>
                   <select
                     className={inputCls}
@@ -806,7 +806,7 @@ export function EmailWorkspace({ event }) {
                 </label>
               </div>
 
-              <label className="block space-y-1 text-xs font-bold text-[#091B39]">
+              <label className="block space-y-1 text-xs font-bold text-brand-text">
                 <span>SUBJECT</span>
                 <input
                   required
@@ -824,7 +824,7 @@ export function EmailWorkspace({ event }) {
                       key={p.key}
                       type="button"
                       onClick={() => insertPlaceholder(p.key, 'template')}
-                      className="px-2.5 py-1 rounded-full bg-[#FCFAF8] border border-[#EBE6E2] hover:border-[#E64B24] text-[11px] font-mono text-[#091B39] cursor-pointer"
+                      className="px-2.5 py-1 rounded-full bg-brand-bg border border-brand-border hover:border-[#E64B24] text-[0.6875rem] font-mono text-brand-text cursor-pointer"
                     >
                       {`{{${p.key}}}`}
                     </button>
@@ -841,12 +841,12 @@ export function EmailWorkspace({ event }) {
               </div>
 
               {templatePreview && (
-                <div className="rounded-2xl border border-[#EBE6E2] bg-[#FCFAF8] p-4 space-y-2 text-xs">
+                <div className="rounded-2xl border border-brand-border bg-brand-bg p-4 space-y-2 text-xs">
                   <Badge variant={templatePreview.isSample ? 'gold' : 'success'} size="sm">
                     {templatePreview.isSample ? 'Sample Preview' : 'Participant Preview'}
                   </Badge>
-                  <p className="font-bold text-[#091B39]">{templatePreview.preview.subject}</p>
-                  <p className="whitespace-pre-wrap text-[#414755]">{templatePreview.preview.text}</p>
+                  <p className="font-bold text-brand-text">{templatePreview.preview.subject}</p>
+                  <p className="whitespace-pre-wrap text-brand-muted">{templatePreview.preview.text}</p>
                 </div>
               )}
 
@@ -869,19 +869,19 @@ export function EmailWorkspace({ event }) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {templates.map((tpl) => (
-              <div key={tpl._id} className="bg-white rounded-3xl border border-[#EBE6E2] p-5 shadow-xs flex flex-col justify-between space-y-4">
+              <div key={tpl._id} className="bg-brand-surface rounded-3xl border border-brand-border p-5 shadow-xs flex flex-col justify-between space-y-4">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Badge variant="orange" size="sm">
                       {EMAIL_TEMPLATE_TYPES[tpl.type] || tpl.type}
                     </Badge>
-                    <span className="text-[11px] text-[#414755]">
+                    <span className="text-[0.6875rem] text-brand-muted">
                       Updated {new Date(tpl.updatedAt).toLocaleDateString()}
                     </span>
                   </div>
-                  <h5 className="font-bold text-[#091B39]">{tpl.name}</h5>
-                  <p className="text-xs font-semibold text-[#414755] line-clamp-1">Subject: {tpl.subject}</p>
-                  <p className="text-xs text-[#414755] line-clamp-3 whitespace-pre-wrap">{tpl.body}</p>
+                  <h5 className="font-bold text-brand-text">{tpl.name}</h5>
+                  <p className="text-xs font-semibold text-brand-muted line-clamp-1">Subject: {tpl.subject}</p>
+                  <p className="text-xs text-brand-muted line-clamp-3 whitespace-pre-wrap">{tpl.body}</p>
                 </div>
                 <div className="flex flex-wrap gap-2 pt-2 border-t border-[#FCFAF8]">
                   <Button
@@ -915,16 +915,16 @@ export function EmailWorkspace({ event }) {
       {subTab === 'history' && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <h4 className="text-base font-bold text-[#091B39]">Campaigns & Delivery Logs</h4>
+            <h4 className="text-base font-bold text-brand-text">Campaigns & Delivery Logs</h4>
             <Button size="sm" variant="secondary" icon={RefreshCw} onClick={loadWorkspace}>
               Refresh
             </Button>
           </div>
 
           {campaigns.length === 0 ? (
-            <div className="bg-white rounded-3xl border border-[#EBE6E2] p-12 text-center space-y-2">
-              <p className="font-bold text-[#091B39]">No Email Campaigns Yet</p>
-              <p className="text-xs text-[#414755]">
+            <div className="bg-brand-surface rounded-3xl border border-brand-border p-12 text-center space-y-2">
+              <p className="font-bold text-brand-text">No Email Campaigns Yet</p>
+              <p className="text-xs text-brand-muted">
                 Sent campaigns and automatic registration confirmations will appear here with per-recipient tracking.
               </p>
             </div>
@@ -935,11 +935,11 @@ export function EmailWorkspace({ event }) {
                   ? Math.round(((camp.acceptedCount + camp.failedCount) / camp.totalRecipients) * 100)
                   : 0;
                 return (
-                  <div key={camp._id} className="bg-white rounded-3xl border border-[#EBE6E2] p-5 shadow-xs space-y-3">
+                  <div key={camp._id} className="bg-brand-surface rounded-3xl border border-brand-border p-5 shadow-xs space-y-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h5 className="font-bold text-[#091B39]">{camp.name}</h5>
+                          <h5 className="font-bold text-brand-text">{camp.name}</h5>
                           <Badge variant={statusBadgeVariant[camp.status] || 'gray'} size="sm">
                             {statusLabel[camp.status] || camp.status}
                           </Badge>
@@ -947,7 +947,7 @@ export function EmailWorkspace({ event }) {
                             <Badge variant="navy" size="sm">Auto-Confirm</Badge>
                           )}
                         </div>
-                        <p className="text-xs text-[#414755]">
+                        <p className="text-xs text-brand-muted">
                           Subject: <strong>{camp.subject}</strong> • {new Date(camp.createdAt).toLocaleString()}
                         </p>
                       </div>
@@ -974,13 +974,13 @@ export function EmailWorkspace({ event }) {
                     </div>
 
                     <div className="space-y-1">
-                      <div className="flex justify-between text-[11px] font-semibold text-[#414755]">
+                      <div className="flex justify-between text-[0.6875rem] font-semibold text-brand-muted">
                         <span>
                           {camp.acceptedCount} accepted • {camp.pendingCount + camp.processingCount} pending • {camp.failedCount} failed (of {camp.totalRecipients})
                         </span>
                         <span>{progress}%</span>
                       </div>
-                      <div className="w-full h-2 bg-[#FCFAF8] border border-[#EBE6E2] rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-brand-bg border border-brand-border rounded-full overflow-hidden">
                         <div className="h-full bg-[#E64B24] transition-all duration-300" style={{ width: `${progress}%` }} />
                       </div>
                     </div>
@@ -992,9 +992,9 @@ export function EmailWorkspace({ event }) {
 
           {/* Recipient-Level Delivery Status Table */}
           {activeCampaignId && (
-            <div className="bg-white rounded-3xl border border-[#EBE6E2] p-6 shadow-xs space-y-4">
+            <div className="bg-brand-surface rounded-3xl border border-brand-border p-6 shadow-xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h5 className="font-bold text-[#091B39]">
+                <h5 className="font-bold text-brand-text">
                   Recipient Delivery Status {campaignDetail?.campaign ? `— ${campaignDetail.campaign.name}` : ''}
                 </h5>
                 <Button size="sm" variant="ghost" onClick={() => { setActiveCampaignId(null); setCampaignDetail(null); }}>
@@ -1002,11 +1002,11 @@ export function EmailWorkspace({ event }) {
                 </Button>
               </div>
               {loadingDetail ? (
-                <p className="text-xs text-[#414755]">Loading delivery records...</p>
+                <p className="text-xs text-brand-muted">Loading delivery records...</p>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-[#EBE6E2]">
+                <div className="overflow-x-auto rounded-2xl border border-brand-border">
                   <table className="min-w-full text-left text-xs">
-                    <thead className="bg-[#FCFAF8] border-b border-[#EBE6E2] text-[#091B39]">
+                    <thead className="bg-brand-bg border-b border-brand-border text-brand-text">
                       <tr>
                         <th className="px-4 py-3 font-bold">Recipient</th>
                         <th className="px-4 py-3 font-bold">Email</th>
@@ -1017,22 +1017,22 @@ export function EmailWorkspace({ event }) {
                         <th className="px-4 py-3 font-bold">Updated</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EBE6E2]">
+                    <tbody className="divide-y divide-brand-border">
                       {(campaignDetail?.deliveries || []).map((row) => (
                         <tr key={row._id}>
-                          <td className="px-4 py-3 font-medium text-[#091B39]">{row.recipientName || '—'}</td>
-                          <td className="px-4 py-3 text-[#414755]">{row.recipientEmail}</td>
+                          <td className="px-4 py-3 font-medium text-brand-text">{row.recipientName || '—'}</td>
+                          <td className="px-4 py-3 text-brand-muted">{row.recipientEmail}</td>
                           <td className="px-4 py-3">
                             <Badge variant={row.needsReview ? 'gold' : statusBadgeVariant[row.status] || 'gray'} size="sm">
                               {row.needsReview ? 'Needs Review' : statusLabel[row.status] || row.status}
                             </Badge>
                           </td>
                           <td className="px-4 py-3 font-mono">{row.attemptCount}</td>
-                          <td className="px-4 py-3 font-mono text-[11px] text-[#414755]">{row.providerMessageId || '—'}</td>
+                          <td className="px-4 py-3 font-mono text-[0.6875rem] text-brand-muted">{row.providerMessageId || '—'}</td>
                           <td className="px-4 py-3 text-rose-700 max-w-xs truncate" title={row.lastError || ''}>
                             {row.lastError || '—'}
                           </td>
-                          <td className="px-4 py-3 text-[#414755] whitespace-nowrap">
+                          <td className="px-4 py-3 text-brand-muted whitespace-nowrap">
                             {new Date(row.updatedAt).toLocaleString()}
                           </td>
                         </tr>

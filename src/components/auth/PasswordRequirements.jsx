@@ -33,10 +33,10 @@ export function PasswordRequirements({
 
   return (
     <div
-      className="p-3.5 bg-[#FCFAF8] rounded-xl border border-[#EBE6E2] space-y-2 text-xs"
+      className="p-3.5 bg-brand-bg rounded-xl border border-brand-border space-y-2 text-xs"
       aria-live="polite"
     >
-      <div className="font-semibold text-[#091B39] text-[11px] uppercase tracking-wider">
+      <div className="font-semibold text-brand-text text-[0.6875rem] uppercase tracking-wider">
         Password Guidelines
       </div>
       <ul className="space-y-1.5" role="list">
@@ -48,7 +48,7 @@ export function PasswordRequirements({
               className={`flex items-center gap-2 transition-colors duration-200 ${
                 isValid
                   ? 'text-emerald-700 font-medium'
-                  : 'text-[#414755]'
+                  : 'text-brand-muted'
               }`}
             >
               {isValid ? (
@@ -56,8 +56,8 @@ export function PasswordRequirements({
                   <Check className="w-2.5 h-2.5 text-emerald-700" strokeWidth={3} aria-hidden="true" />
                 </div>
               ) : (
-                <div className="w-4 h-4 rounded-full bg-[#EBE6E2] flex items-center justify-center shrink-0">
-                  <Circle className="w-2 h-2 text-[#414755]/50 fill-current" aria-hidden="true" />
+                <div className="w-4 h-4 rounded-full bg-brand-border flex items-center justify-center shrink-0">
+                  <Circle className="w-2 h-2 text-brand-muted/50 fill-current" aria-hidden="true" />
                 </div>
               )}
               <span>{req.label}</span>

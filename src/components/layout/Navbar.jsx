@@ -58,7 +58,7 @@ export function Navbar() {
     <header
       className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${
         isScrolled
-          ? 'py-3 bg-[#FCFAF8]/90 backdrop-blur-xl border-b border-[#EBE6E2]/90 shadow-xs'
+          ? 'py-3 bg-brand-bg/90 backdrop-blur-xl border-b border-brand-border/90 shadow-xs'
           : 'py-5 bg-transparent'
       }`}
     >
@@ -86,13 +86,13 @@ export function Navbar() {
           </Link>
 
           {/* Center: Capsule Floating Nav Bar */}
-          <nav className="hidden md:flex items-center gap-1 bg-white/85 backdrop-blur-md border border-[#EBE6E2] rounded-full px-5 py-2 shadow-xs hover:border-[#DDD7D1] transition-colors">
+          <nav className="hidden md:flex items-center gap-1 bg-brand-surface/85 backdrop-blur-md border border-brand-border rounded-full px-5 py-2 shadow-xs hover:border-brand-outline transition-colors">
             {navLinks.map((link) => (
               <a
                 key={link.name}
                 href={link.href}
                 onClick={(e) => handleScrollTo(e, link.href)}
-                className="px-4 py-1.5 text-xs font-bold tracking-wide text-[#414755] hover:text-[#E64B24] hover:bg-[#E64B24]/5 rounded-full transition-all duration-200"
+                className="px-4 py-1.5 text-xs font-bold tracking-wide text-brand-muted hover:text-brand-accent hover:bg-[#E64B24]/5 rounded-full transition-all duration-200"
               >
                 {link.name}
               </a>
@@ -115,7 +115,7 @@ export function Navbar() {
               <>
                 <Link
                   to="/login"
-                  className="text-xs font-bold text-[#414755] hover:text-[#091B39] px-4 py-2 rounded-full hover:bg-black/5 transition-colors"
+                  className="text-xs font-bold text-brand-muted hover:text-brand-text px-4 py-2 rounded-full hover:bg-black/5 transition-colors"
                 >
                   Sign In
                 </Link>
@@ -137,7 +137,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2.5 rounded-2xl bg-white/90 border border-[#EBE6E2] text-[#091B39] shadow-xs hover:bg-white focus:outline-none cursor-pointer"
+              className="p-2.5 rounded-2xl bg-brand-surface/90 border border-brand-border text-brand-text shadow-xs hover:bg-brand-surface focus:outline-none cursor-pointer"
               aria-label="Toggle navigation"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -149,21 +149,21 @@ export function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-b border-[#EBE6E2] bg-[#FCFAF8]/95 backdrop-blur-2xl px-6 pt-4 pb-8 space-y-4 shadow-2xl animate-in slide-in-from-top-4 duration-300">
+        <div className="md:hidden border-b border-brand-border bg-brand-bg/95 backdrop-blur-2xl px-6 pt-4 pb-8 space-y-4 shadow-2xl animate-in slide-in-from-top-4 duration-300">
           <div className="flex flex-col space-y-2">
             {navLinks.map((link) => (
               <a
                 key={link.name}
                 href={link.href}
                 onClick={(e) => handleScrollTo(e, link.href)}
-                className="px-4 py-3 rounded-xl text-lg font-display font-bold text-[#091B39] hover:text-[#E64B24] hover:bg-white transition-all"
+                className="px-4 py-3 rounded-xl text-lg font-display font-bold text-brand-text hover:text-brand-accent hover:bg-brand-surface transition-all"
               >
                 {link.name}
               </a>
             ))}
           </div>
 
-          <div className="pt-4 border-t border-[#EBE6E2] flex flex-col gap-3">
+          <div className="pt-4 border-t border-brand-border flex flex-col gap-3">
             {isAuthenticated ? (
               <Button
                 to="/dashboard"
@@ -180,7 +180,7 @@ export function Navbar() {
                 <Link
                   to="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full py-3 text-center text-sm font-bold text-[#414755] rounded-full bg-white border border-[#EBE6E2] block hover:text-[#091B39] transition-colors"
+                  className="w-full py-3 text-center text-sm font-bold text-brand-muted rounded-full bg-brand-surface border border-brand-border block hover:text-brand-text transition-colors"
                 >
                   Sign In
                 </Link>

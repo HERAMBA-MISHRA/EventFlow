@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { authApi } from '../api/auth';
+import { authApi, request } from '../api/auth';
 
 const AuthContext = createContext(null);
 
@@ -45,18 +45,16 @@ export function AuthProvider({ children }) {
    */
   const login = async ({ email, password, role }) => {
     setAuthError(null);
-    const loginResponse = await authApi.login({ email, password, role });
-    const resolvedUser = loginResponse.user || loginResponse.organizer;
-
-    // Call /api/auth/me to independently verify the established session
+    await authApi.login({ email, password, role });
     try {
       const meResponse = await authApi.getMe();
       const verifiedUser = meResponse.user || meResponse.organizer;
       setUser(verifiedUser);
       return verifiedUser;
-    } catch {
-      setUser(resolvedUser);
-      return resolvedUser;
+    } catch (error) {
+      setUser(null);
+      if (error.status === 401) throw new Error('Sign-in succeeded, but this browser could not keep the session. Check the site address and cookie settings.');
+      throw error;
     }
   };
 
@@ -73,12 +71,15 @@ export function AuthProvider({ children }) {
    * Calls backend logout to invalidate server session, clears cookies, and resets state.
    */
   const logout = async () => {
-    try {
-      await authApi.logout();
-    } finally {
-      setUser(null);
-    }
+    await authApi.logout();
+    setUser(null);
   };
+
+  async function updateProfile(name) {
+    const { user } = await request('/api/auth/me', { method: 'PATCH', body: { name } });
+    setUser(user);
+    return user;
+  }
 
   const value = {
     user,
@@ -92,6 +93,7 @@ export function AuthProvider({ children }) {
     signup,
     logout,
     checkSession,
+    updateProfile,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

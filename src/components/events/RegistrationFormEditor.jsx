@@ -3,7 +3,7 @@ import { fieldTypes, isChoiceField } from '../../../shared/registrationForm.js';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
-const control = 'w-full rounded-xl border border-[#EBE6E2] bg-[#FCFAF8] px-3 py-2 text-sm text-[#091B39] focus:border-[#E64B24] focus:outline-none';
+const control = 'w-full rounded-xl border border-brand-border bg-brand-bg px-3 py-2 text-sm text-brand-text focus:border-[#E64B24] focus:outline-none';
 
 export function RegistrationField({ field, prefix = 'preview', value, error }) {
   const options = (field.options ?? []).map((option) => option.trim()).filter(Boolean);
@@ -99,19 +99,19 @@ export function RegistrationFormEditor({
   };
 
   return (
-    <section className="space-y-6 rounded-3xl border border-[#EBE6E2] bg-white p-5 shadow-xs sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EBE6E2] pb-5">
+    <section className="space-y-6 rounded-3xl border border-brand-border bg-brand-surface p-5 shadow-xs sm:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-brand-border pb-5">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-xl font-bold text-[#091B39]">Registration Form</h3>
+            <h3 className="text-xl font-bold text-brand-text">Registration Form</h3>
             <Badge variant={published ? 'success' : 'navy'}>{published ? 'Form Published' : 'Form Draft'}</Badge>
           </div>
-          <p className="max-w-xl text-sm text-[#414755]">
+          <p className="max-w-xl text-sm text-brand-muted">
             {closed
               ? 'The form is read-only for completed and cancelled events.'
               : 'Save Draft stores the current configuration and unpublishes it. Publish Form saves and marks it published independently of event status.'}
           </p>
-          {availability && <p className="text-sm font-medium text-[#414755]">{availability}</p>}
+          {availability && <p className="text-sm font-medium text-brand-muted">{availability}</p>}
         </div>
         {!closed && (
           <div className="flex flex-wrap gap-2">
@@ -120,14 +120,14 @@ export function RegistrationFormEditor({
           </div>
         )}
       </div>
-      {saving && <p role="status" className="text-sm text-[#414755]">Saving changes…</p>}
+      {saving && <p role="status" className="text-sm text-brand-muted">Saving changes…</p>}
       {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
-      {hasLegacyFile && <p className="text-sm text-[#414755]">Change or remove legacy file fields before publishing.</p>}
-      {!!protectedFields.length && <p className="text-sm text-[#414755]">Existing questions keep their type and choices once responses exist. New questions must be optional.</p>}
+      {hasLegacyFile && <p className="text-sm text-brand-muted">Change or remove legacy file fields before publishing.</p>}
+      {!!protectedFields.length && <p className="text-sm text-brand-muted">Existing questions keep their type and choices once responses exist. New questions must be optional.</p>}
 
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <div className="space-y-3">
-          <fieldset disabled={locked} className="space-y-3 rounded-2xl border border-[#EBE6E2] p-4">
+          <fieldset disabled={locked} className="space-y-3 rounded-2xl border border-brand-border p-4">
             {Object.entries({ title: 'Form title', description: 'Form description', instructions: 'Participant instructions' }).map(([key, label]) => (
               <label key={key} className="block space-y-1 text-sm">
                 <span>{label}</span>
@@ -141,16 +141,16 @@ export function RegistrationFormEditor({
               </label>
             ))}
           </fieldset>
-          <h4 className="font-bold text-[#091B39]">Form Fields</h4>
+          <h4 className="font-bold text-brand-text">Form Fields</h4>
           {fields.map((field, index) => {
             const previous = protectedQuestions.get(field.id);
             const options = field.options ?? [];
             return (
-            <div key={field.id} className="space-y-3 rounded-2xl border border-[#EBE6E2] bg-[#FCFAF8] p-4">
+            <div key={field.id} className="space-y-3 rounded-2xl border border-brand-border bg-brand-bg p-4">
               {field.fixed ? (
                 <div className="text-sm">
-                  <span className="font-bold text-[#091B39]">{field.label}</span>
-                  <span className="ml-2 text-[#414755]">Required</span>
+                  <span className="font-bold text-brand-text">{field.label}</span>
+                  <span className="ml-2 text-brand-muted">Required</span>
                 </div>
               ) : (
                 <fieldset disabled={locked} className="space-y-3">
@@ -220,9 +220,9 @@ export function RegistrationFormEditor({
           {!closed && <Button variant="secondary" size="sm" icon={Plus} disabled={locked || fields.length >= 40} onClick={addField}>Add Custom Field</Button>}
         </div>
 
-        <form id="registration-preview" onSubmit={(event) => event.preventDefault()} className="space-y-4 rounded-2xl border border-[#EBE6E2] p-5 text-sm text-[#091B39]">
+        <form id="registration-preview" onSubmit={(event) => event.preventDefault()} className="space-y-4 rounded-2xl border border-brand-border p-5 text-sm text-brand-text">
           <h4 className="font-bold">Participant Preview</h4>
-          <p className="text-[#414755]">Try the fields here. Preview answers are discarded.</p>
+          <p className="text-brand-muted">Try the fields here. Preview answers are discarded.</p>
           <h5 className="text-xl font-semibold">{safeDetails.title || eventTitle}</h5>
           <p className="whitespace-pre-wrap">{safeDetails.description}</p>
           <p className="whitespace-pre-wrap">{safeDetails.instructions}</p>

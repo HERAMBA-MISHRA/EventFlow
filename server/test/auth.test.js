@@ -1,7 +1,7 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import cookieParser from 'cookie-parser';
-import dotenv from 'dotenv';
+import { requireIsolatedDatabase } from './require-isolated.js';
 import { connectDB, disconnectDB } from '../config/db.js';
 import Organizer from '../models/Organizer.js';
 import { hashPassword, verifyPassword } from '../utils/password.js';
@@ -11,7 +11,7 @@ import { handleCsrfError } from '../middleware/csrf.js';
 import healthRouter from '../routes/health.js';
 import authRouter from '../routes/auth.js';
 
-dotenv.config();
+requireIsolatedDatabase();
 process.env.TEST_SKIP_RATE_LIMIT = 'true';
 
 // Simple Cookie Jar for fetch requests in automated testing

@@ -167,6 +167,7 @@ async function deliverClaimedRecord(delivery) {
     let attachments;
     if (delivery.kind === 'certificate') {
       const certificate = await Certificate.findOne({
+        status: { $ne: 'revoked' },
         _id: delivery.certificateId, eventId: delivery.eventId, registrationId: delivery.registrationId,
         recipientEmail: delivery.recipientEmail,
       }).lean();

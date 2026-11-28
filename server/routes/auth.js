@@ -1,4 +1,5 @@
 import express from 'express';
+import { z } from 'zod';
 import Organizer from '../models/Organizer.js';
 import { hashPassword, verifyPassword } from '../utils/password.js';
 import { signupSchema, loginSchema, validateBody } from '../validators/auth.js';
@@ -132,16 +133,6 @@ router.post(
         });
       }
 
-      // Strict role enforcement: If the client specified a portal role, verify match
-      if (requestedRole && user.role !== requestedRole) {
-        return res.status(401).json({
-          success: false,
-          message: `This account is registered as an ${user.role} and cannot sign in through the ${requestedRole} portal.`,
-          code: 'ROLE_MISMATCH',
-          actualRole: user.role,
-        });
-      }
-
       const isValidPassword = await verifyPassword(user.passwordHash, password);
 
       if (!isValidPassword) {
@@ -149,6 +140,15 @@ router.post(
           success: false,
           message: 'Invalid email or password.',
           code: 'INVALID_CREDENTIALS',
+        });
+      }
+
+      if (requestedRole && user.role !== requestedRole) {
+        return res.status(401).json({
+          success: false,
+          message: `This account is registered as an ${user.role} and cannot sign in through the ${requestedRole} portal.`,
+          code: 'ROLE_MISMATCH',
+          actualRole: user.role,
         });
       }
 
@@ -243,6 +243,16 @@ router.get('/me', requireAuth, (req, res) => {
     user: safeData,
     organizer: safeData,
   });
+});
+
+const profileSchema = z.object({ name: z.string().trim().min(1).max(100) }).strict();
+router.patch('/me', requireAuth, doubleCsrfProtection, validateBody(profileSchema), async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const user = await Organizer.findOneAndUpdate({
+    _id: req.user._id, status: { $ne: 'suspended' }, sessionVersion: req.user.sessionVersion ? req.user.sessionVersion : { $in: [null, 0] },
+  }, { $set: { name: req.validatedBody.name } }, { returnDocument: 'after', runValidators: true });
+  if (!user) return res.status(401).json({ success: false, message: 'Your session is no longer active.' });
+  res.json({ success: true, user: user.toSafeObject() });
 });
 
 export default router;

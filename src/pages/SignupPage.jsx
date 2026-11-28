@@ -212,21 +212,21 @@ export function SignupPage() {
         subtitle={`Signed in as ${user.name} (${user.role})`}
         isSignup={true}
       >
-        <div className="p-6 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs text-left space-y-5 animate-in fade-in-50 duration-200">
+        <div className="p-6 bg-brand-surface rounded-3xl border border-brand-border shadow-xs text-left space-y-5 animate-in fade-in-50 duration-200">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-[#091B39] text-white flex items-center justify-center font-bold text-sm shrink-0">
               {user.name?.charAt(0).toUpperCase() || 'U'}
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[#091B39] truncate">{user.name}</h3>
-              <p className="text-xs text-[#414755] font-mono truncate">{user.email}</p>
+              <h3 className="text-sm font-bold text-brand-text truncate">{user.name}</h3>
+              <p className="text-xs text-brand-muted font-mono truncate">{user.email}</p>
             </div>
             <Badge variant="primary" size="sm" className="ml-auto capitalize shrink-0">
               {user.role}
             </Badge>
           </div>
 
-          <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-xs text-[#414755] leading-relaxed">
+          <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-xs text-brand-muted leading-relaxed">
             To prevent session collision and ensure security, new accounts cannot be registered while an active session is established in this browser.
           </div>
 
@@ -245,7 +245,7 @@ export function SignupPage() {
               icon={LogOut}
               disabled={isSigningOut}
               onClick={handleSignOutToRegister}
-              className="w-full border-[#EBE6E2] text-[#091B39] hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
+              className="w-full border-brand-border text-brand-text hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
             >
               {isSigningOut ? 'Signing out...' : 'Sign Out & Register New Account'}
             </Button>
@@ -265,22 +265,22 @@ export function SignupPage() {
     >
       {/* Account Type Selector Pills */}
       <div className="mb-6 space-y-2 text-left">
-        <label className="block text-xs font-bold text-[#091B39] uppercase tracking-wider">
+        <label className="block text-xs font-bold text-brand-text uppercase tracking-wider">
           Select Account Type
         </label>
 
-        <div className="grid grid-cols-3 gap-2 p-1.5 bg-[#FCFAF8] rounded-2xl border border-[#EBE6E2]">
+        <div className="grid grid-cols-3 gap-2 p-1.5 bg-brand-bg rounded-2xl border border-brand-border">
           <button
             type="button"
             onClick={() => handleRoleChange('organizer')}
             className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center gap-1 cursor-pointer ${
               selectedRole === 'organizer'
-                ? 'bg-white text-[#E64B24] shadow-xs border border-[#EBE6E2]'
-                : 'text-[#414755] hover:text-[#091B39]'
+                ? 'bg-brand-surface text-brand-accent shadow-xs border border-brand-border'
+                : 'text-brand-muted hover:text-brand-text'
             }`}
           >
             <span>Organizer</span>
-            <span className="text-[10px] font-normal text-[#414755] hidden sm:block">
+            <span className="text-[0.625rem] font-normal text-brand-muted hidden sm:block">
               Host & Judge
             </span>
           </button>
@@ -290,12 +290,12 @@ export function SignupPage() {
             onClick={() => handleRoleChange('participant')}
             className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center gap-1 cursor-pointer ${
               selectedRole === 'participant'
-                ? 'bg-white text-[#091B39] shadow-xs border border-[#EBE6E2]'
-                : 'text-[#414755] hover:text-[#091B39]'
+                ? 'bg-brand-surface text-brand-text shadow-xs border border-brand-border'
+                : 'text-brand-muted hover:text-brand-text'
             }`}
           >
             <span>Participant</span>
-            <span className="text-[10px] font-normal text-[#414755] hidden sm:block">
+            <span className="text-[0.625rem] font-normal text-brand-muted hidden sm:block">
               Join & Compete
             </span>
           </button>
@@ -305,12 +305,12 @@ export function SignupPage() {
             onClick={() => handleRoleChange('admin')}
             className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center gap-1 cursor-pointer ${
               selectedRole === 'admin'
-                ? 'bg-white text-rose-700 shadow-xs border border-[#EBE6E2]'
-                : 'text-[#414755] hover:text-[#091B39]'
+                ? 'bg-brand-surface text-rose-700 shadow-xs border border-brand-border'
+                : 'text-brand-muted hover:text-brand-text'
             }`}
           >
             <span>Developer</span>
-            <span className="text-[10px] font-normal text-[#414755] hidden sm:block">
+            <span className="text-[0.625rem] font-normal text-brand-muted hidden sm:block">
               Admin Only
             </span>
           </button>
@@ -325,8 +325,8 @@ export function SignupPage() {
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
               <span>Account Created Successfully!</span>
             </div>
-            <p className="text-xs text-[#414755] leading-relaxed">
-              Welcome, <strong className="text-[#091B39]">{signupSuccess.userName}</strong>. {signupSuccess.message}
+            <p className="text-xs text-brand-muted leading-relaxed">
+              Welcome, <strong className="text-brand-text">{signupSuccess.userName}</strong>. {signupSuccess.message}
             </p>
           </div>
 
@@ -345,7 +345,7 @@ export function SignupPage() {
             <button
               type="button"
               onClick={() => setSignupSuccess(null)}
-              className="text-xs text-[#414755] hover:text-[#091B39] underline cursor-pointer"
+              className="text-xs text-brand-muted hover:text-brand-text underline cursor-pointer"
             >
               Register another account
             </button>
@@ -353,14 +353,14 @@ export function SignupPage() {
         </div>
       ) : selectedRole === 'admin' ? (
         /* Option A — Developer / Admin Restricted Access View */
-        <div className="p-6 bg-white rounded-3xl border border-[#EBE6E2] shadow-xs text-left space-y-5 animate-in fade-in-50 duration-200">
+        <div className="p-6 bg-brand-surface rounded-3xl border border-brand-border shadow-xs text-left space-y-5 animate-in fade-in-50 duration-200">
           <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center">
             <Lock className="w-6 h-6" />
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-[#091B39]">
+              <h3 className="text-base font-bold text-brand-text">
                 Developer / Admin Access Restricted
               </h3>
               <Badge variant="primary" size="sm" className="bg-rose-100 text-rose-800 border-rose-200">
@@ -368,7 +368,7 @@ export function SignupPage() {
               </Badge>
             </div>
 
-            <p className="text-xs text-[#414755] leading-relaxed">
+            <p className="text-xs text-brand-muted leading-relaxed">
               Administrator accounts possess platform-wide privileges and are provisioned exclusively through authorized internal operations. Public self-registration is strictly disabled to preserve multi-tenant security.
             </p>
           </div>
@@ -378,7 +378,7 @@ export function SignupPage() {
               variant="outline"
               size="md"
               onClick={() => handleRoleChange('organizer')}
-              className="w-full sm:w-auto border-[#EBE6E2] text-xs text-[#091B39]"
+              className="w-full sm:w-auto border-brand-border text-xs text-brand-text"
             >
               Back to Organizer Signup
             </Button>
@@ -407,8 +407,8 @@ export function SignupPage() {
           {selectedRole === 'participant' && (
             <div className="p-3.5 rounded-2xl bg-blue-50/80 border border-blue-200/80 text-blue-950 text-left flex items-start gap-2.5">
               <Info className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
-              <p className="text-xs text-[#414755] leading-relaxed">
-                <strong className="text-[#091B39]">Note:</strong> Account creation is optional for participants. You can still register for public university events as a guest.
+              <p className="text-xs text-brand-muted leading-relaxed">
+                <strong className="text-brand-text">Note:</strong> Account creation is optional for participants. You can still register for public university events as a guest.
               </p>
             </div>
           )}
@@ -433,7 +433,7 @@ export function SignupPage() {
                   {apiError.title}
                 </span>
               </div>
-              <p className="text-[#414755] leading-relaxed">
+              <p className="text-brand-muted leading-relaxed">
                 {apiError.message}
               </p>
             </div>
@@ -443,7 +443,7 @@ export function SignupPage() {
           <div className="space-y-1.5 text-left">
             <label
               htmlFor="signup-name"
-              className="block text-xs font-bold text-[#091B39] uppercase tracking-wider"
+              className="block text-xs font-bold text-brand-text uppercase tracking-wider"
             >
               Full Name
             </label>
@@ -461,14 +461,14 @@ export function SignupPage() {
               placeholder={selectedRole === 'organizer' ? 'Dr. Sarah Connor' : 'Alex Mercer'}
               autoComplete="name"
               aria-invalid={Boolean(errors.fullName)}
-              className={`w-full h-12 px-4 text-sm text-[#091B39] bg-white rounded-xl border transition-all duration-200 placeholder:text-[#414755]/40 focus:outline-none ${
+              className={`w-full h-12 px-4 text-sm text-brand-text bg-brand-surface rounded-xl border transition-all duration-200 placeholder:text-brand-muted/40 focus:outline-none ${
                 errors.fullName
                   ? 'border-[#A30D3B] focus:ring-2 focus:ring-[#A30D3B]/20'
-                  : 'border-[#EBE6E2] hover:border-[#DDD7D1] focus:border-[#E64B24] focus:ring-2 focus:ring-[#E64B24]/20'
+                  : 'border-brand-border hover:border-brand-outline focus:border-[#E64B24] focus:ring-2 focus:ring-[#E64B24]/20'
               }`}
             />
             {errors.fullName && (
-              <p className="text-xs text-[#A30D3B] font-medium flex items-center gap-1.5 pt-0.5">
+              <p className="text-xs text-brand-strong font-medium flex items-center gap-1.5 pt-0.5">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{errors.fullName}</span>
               </p>
@@ -479,7 +479,7 @@ export function SignupPage() {
           <div className="space-y-1.5 text-left">
             <label
               htmlFor="signup-email"
-              className="block text-xs font-bold text-[#091B39] uppercase tracking-wider"
+              className="block text-xs font-bold text-brand-text uppercase tracking-wider"
             >
               Email Address
             </label>
@@ -497,14 +497,14 @@ export function SignupPage() {
               placeholder="name@university.edu"
               autoComplete="email"
               aria-invalid={Boolean(errors.email)}
-              className={`w-full h-12 px-4 text-sm text-[#091B39] bg-white rounded-xl border transition-all duration-200 placeholder:text-[#414755]/40 focus:outline-none ${
+              className={`w-full h-12 px-4 text-sm text-brand-text bg-brand-surface rounded-xl border transition-all duration-200 placeholder:text-brand-muted/40 focus:outline-none ${
                 errors.email
                   ? 'border-[#A30D3B] focus:ring-2 focus:ring-[#A30D3B]/20'
-                  : 'border-[#EBE6E2] hover:border-[#DDD7D1] focus:border-[#E64B24] focus:ring-2 focus:ring-[#E64B24]/20'
+                  : 'border-brand-border hover:border-brand-outline focus:border-[#E64B24] focus:ring-2 focus:ring-[#E64B24]/20'
               }`}
             />
             {errors.email && (
-              <p className="text-xs text-[#A30D3B] font-medium flex items-center gap-1.5 pt-0.5">
+              <p className="text-xs text-brand-strong font-medium flex items-center gap-1.5 pt-0.5">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{errors.email}</span>
               </p>
@@ -515,7 +515,7 @@ export function SignupPage() {
           <div className="space-y-1.5 text-left">
             <label
               htmlFor="signup-password"
-              className="block text-xs font-bold text-[#091B39] uppercase tracking-wider"
+              className="block text-xs font-bold text-brand-text uppercase tracking-wider"
             >
               Password
             </label>
@@ -535,7 +535,7 @@ export function SignupPage() {
               hasError={Boolean(errors.password)}
             />
             {errors.password && (
-              <p className="text-xs text-[#A30D3B] font-medium flex items-center gap-1.5 pt-0.5">
+              <p className="text-xs text-brand-strong font-medium flex items-center gap-1.5 pt-0.5">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{errors.password}</span>
               </p>
@@ -547,7 +547,7 @@ export function SignupPage() {
           <div className="space-y-1.5 text-left">
             <label
               htmlFor="signup-confirm-password"
-              className="block text-xs font-bold text-[#091B39] uppercase tracking-wider"
+              className="block text-xs font-bold text-brand-text uppercase tracking-wider"
             >
               Confirm Password
             </label>
@@ -567,7 +567,7 @@ export function SignupPage() {
               hasError={Boolean(errors.confirmPassword)}
             />
             {errors.confirmPassword && (
-              <p className="text-xs text-[#A30D3B] font-medium flex items-center gap-1.5 pt-0.5">
+              <p className="text-xs text-brand-strong font-medium flex items-center gap-1.5 pt-0.5">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{errors.confirmPassword}</span>
               </p>

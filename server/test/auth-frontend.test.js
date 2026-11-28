@@ -93,15 +93,13 @@ async function runAuthFrontendTests() {
     failed++;
   }
 
-  // 5. Development state notice presence
-  const hasDevNoticeLogin = loginCode.includes('Authentication will be available once backend integration is complete.');
-  const hasDevNoticeSignup = signupCode.includes('Account creation will be available once backend integration is complete.');
-
-  if (hasDevNoticeLogin && hasDevNoticeSignup) {
-    console.log('✓ Test 5 Passed: Development state banners implemented on both Login and Signup forms');
+  // 5. Both role portals submit to the live authentication context.
+  if (loginCode.includes('onSubmit={handleSubmit}') && loginCode.includes('await login({') &&
+      signupCode.includes('onSubmit={handleSubmit}') && signupCode.includes('await signup({')) {
+    console.log('? Test 5 Passed: Login and signup submit through the authentication context');
     passed++;
   } else {
-    console.error('✗ Test 5 Failed: Missing development state banners');
+    console.error('? Test 5 Failed: Login or signup is disconnected from authentication');
     failed++;
   }
 

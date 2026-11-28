@@ -43,6 +43,11 @@ function editableFields(fields) {
   ];
 }
 
+function localDateTime(value) {
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 export function EventWorkspacePage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -77,6 +82,7 @@ export function EventWorkspacePage() {
     title: '',
     description: '',
     venueOrLink: '',
+    registrationDeadline: '',
     capacity: 100,
   });
 
@@ -99,6 +105,7 @@ export function EventWorkspacePage() {
           title: res.event.title || '',
           description: res.event.description || '',
           venueOrLink: res.event.venueOrLink || '',
+          registrationDeadline: res.event.registrationDeadline ? localDateTime(res.event.registrationDeadline) : '',
           capacity: res.event.capacity || 100,
         });
       }
@@ -171,6 +178,11 @@ export function EventWorkspacePage() {
   };
 
   const handleSaveRubrics = async () => {
+    if (rubricCriteria.some(({ weight }) => weight != null && (!Number.isFinite(weight) || weight < 0 || weight > 100))) {
+      setActionSuccess(null);
+      setActionError('Enter weights from zero to 100, or leave them blank.');
+      return;
+    }
     try {
       setSaving(true);
       setActionSuccess(null);
@@ -223,11 +235,14 @@ export function EventWorkspacePage() {
     try {
       setSaving(true);
       setActionSuccess(null);
+      setActionError(null);
       const res = await eventsApi.updateEvent(id, {
         title: settingsData.title.trim(),
         description: settingsData.description.trim(),
         venueOrLink: settingsData.venueOrLink.trim(),
         capacity: Number(settingsData.capacity),
+        ...(!event.judgingStartedAt && settingsData.registrationDeadline !== localDateTime(event.registrationDeadline)
+          ? { registrationDeadline: new Date(settingsData.registrationDeadline).toISOString() } : {}),
       });
       if (res.success && res.event) {
         setEvent(res.event);
@@ -235,7 +250,7 @@ export function EventWorkspacePage() {
         setTimeout(() => setActionSuccess(null), 4000);
       }
     } catch (err) {
-      alert(`Failed to save settings: ${err.message}`);
+      setActionError(`Failed to save settings: ${err.message}`);
     } finally {
       setSaving(false);
     }
@@ -252,7 +267,7 @@ export function EventWorkspacePage() {
         });
       }
     } catch (err) {
-      alert(`Failed to delete event: ${err.message}`);
+      setActionError(`Failed to delete event: ${err.message}`);
       setIsDeleting(false);
     }
   };
@@ -260,9 +275,9 @@ export function EventWorkspacePage() {
   if (loading) {
     return (
       <DashboardLayout title="Event Workspace" subtitle="Loading event lifecycle state...">
-        <div className="p-20 bg-white rounded-3xl border border-[#EBE6E2] flex flex-col items-center justify-center text-center space-y-3">
-          <Loader2 className="w-8 h-8 text-[#E64B24] animate-spin" />
-          <p className="text-sm font-semibold text-[#414755]">Loading event workspace details...</p>
+        <div className="p-20 bg-brand-surface rounded-3xl border border-brand-border flex flex-col items-center justify-center text-center space-y-3">
+          <Loader2 className="w-8 h-8 text-brand-accent animate-spin" />
+          <p className="text-sm font-semibold text-brand-muted">Loading event workspace details...</p>
         </div>
       </DashboardLayout>
     );
@@ -271,13 +286,13 @@ export function EventWorkspacePage() {
   if (error || !event) {
     return (
       <DashboardLayout title="Event Not Found" subtitle="Workspace unavailable">
-        <div className="p-12 bg-white rounded-3xl border border-[#EBE6E2] text-center space-y-5">
+        <div className="p-12 bg-brand-surface rounded-3xl border border-brand-border text-center space-y-5">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
             <AlertCircle className="w-7 h-7" />
           </div>
           <div className="max-w-md mx-auto space-y-2">
-            <h3 className="text-xl font-bold text-[#091B39]">Unable to Access Event</h3>
-            <p className="text-sm text-[#414755]">{error || 'Event could not be found or access is unauthorized.'}</p>
+            <h3 className="text-xl font-bold text-brand-text">Unable to Access Event</h3>
+            <p className="text-sm text-brand-muted">{error || 'Event could not be found or access is unauthorized.'}</p>
           </div>
           <Button variant="secondary" size="md" to="/organizer" icon={ArrowLeft} iconPosition="left">
             Return to Hub
@@ -319,16 +334,16 @@ export function EventWorkspacePage() {
           <div className="space-y-6">
         {/* Navigation Breadcrumb & Quick Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-sm text-[#414755]">
+          <div className="flex items-center gap-2 text-sm text-brand-muted">
             <Link
               to="/organizer"
-              className="flex items-center gap-1 hover:text-[#E64B24] transition-colors font-medium"
+              className="flex items-center gap-1 hover:text-brand-accent transition-colors font-medium"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Organizer Hub</span>
             </Link>
             <span>/</span>
-            <span className="text-[#091B39] font-bold truncate max-w-xs">{event.title}</span>
+            <span className="text-brand-text font-bold truncate max-w-xs">{event.title}</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -381,7 +396,7 @@ export function EventWorkspacePage() {
                 Cancel Event
               </Button>
             )}
-            {event.judgingStartedAt && event.status === 'published' && <span className="text-xs text-[#414755]">Judging has locked draft and cancellation actions.</span>}
+            {event.judgingStartedAt && event.status === 'published' && <span className="text-xs text-brand-muted">Judging has locked draft and cancellation actions.</span>}
             {event.status === 'cancelled' && <Badge variant="burgundy" size="md">Event Cancelled</Badge>}
           </div>
         </div>
@@ -406,7 +421,7 @@ export function EventWorkspacePage() {
         )}
 
         {/* Tab Navigation */}
-        <div className="border-b border-[#EBE6E2] flex items-center gap-2 overflow-x-auto pb-px">
+        <div className="border-b border-brand-border flex items-center gap-2 overflow-x-auto pb-px">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -416,14 +431,14 @@ export function EventWorkspacePage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`px-4 py-3 text-xs font-bold rounded-t-xl flex items-center gap-2 border-b-2 transition-all whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'border-[#E64B24] text-[#E64B24] bg-white'
-                    : 'border-transparent text-[#414755] hover:text-[#091B39] hover:bg-[#FCFAF8]'
+                    ? 'border-[#E64B24] text-brand-accent bg-brand-surface'
+                    : 'border-transparent text-brand-muted hover:text-brand-text hover:bg-brand-bg'
                 }`}
               >
                 <Icon className="w-4 h-4" />
                 <span>{tab.label}</span>
                 {tab.badge !== undefined && (
-                  <span className="px-1.5 py-0.2 bg-[#091B39]/5 text-[#091B39] rounded-full text-[10px] font-mono">
+                  <span className="px-1.5 py-0.2 bg-[#091B39]/5 text-brand-text rounded-full text-[0.625rem] font-mono">
                     {tab.badge}
                   </span>
                 )}
@@ -436,7 +451,7 @@ export function EventWorkspacePage() {
         {activeTab === 'overview' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-6">
-              <div className="bg-white rounded-3xl border border-[#EBE6E2] p-8 shadow-xs space-y-4">
+              <div className="bg-brand-surface rounded-3xl border border-brand-border p-8 shadow-xs space-y-4">
                 <div className="flex items-center gap-2">
                   <Badge variant="orange" size="sm">
                     {event.type}
@@ -450,20 +465,20 @@ export function EventWorkspacePage() {
                   </Badge>
                 </div>
 
-                <h3 className="text-2xl font-bold text-[#091B39]">{event.title}</h3>
-                <p className="text-sm text-[#414755] leading-relaxed whitespace-pre-line">
+                <h3 className="text-2xl font-bold text-brand-text">{event.title}</h3>
+                <p className="text-sm text-brand-muted leading-relaxed whitespace-pre-line">
                   {event.description}
                 </p>
 
-                <div className="pt-4 border-t border-[#FCFAF8] grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-[#414755]">
+                <div className="pt-4 border-t border-[#FCFAF8] grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-brand-muted">
                   <div>
-                    <span className="font-bold text-[#091B39] block mb-1">Location Details</span>
+                    <span className="font-bold text-brand-text block mb-1">Location Details</span>
                     <p className="capitalize">
                       {event.locationType}: {event.venueOrLink}
                     </p>
                   </div>
                   <div>
-                    <span className="font-bold text-[#091B39] block mb-1">Registration Form</span>
+                    <span className="font-bold text-brand-text block mb-1">Registration Form</span>
                     <p>{event.formPublished ? 'Published' : 'Draft'}</p>
                   </div>
                 </div>
@@ -472,7 +487,7 @@ export function EventWorkspacePage() {
 
             {/* Sidebar Stats & Milestones */}
             <div className="space-y-6">
-              <div className="space-y-2 rounded-3xl border border-[#EBE6E2] bg-white p-6 text-sm">
+              <div className="space-y-2 rounded-3xl border border-brand-border bg-brand-surface p-6 text-sm">
                 <h4 className="font-bold">Judging and certificates</h4>
                 {!workflow && <p>{workflowError || 'Loading workflow status…'}</p>}
                 {workflow && <>
@@ -481,18 +496,18 @@ export function EventWorkspacePage() {
                   <p>{workflow.certificates} certificates issued</p>
                 </>}
               </div>
-              <div className="bg-white rounded-3xl border border-[#EBE6E2] p-6 shadow-xs space-y-4">
-                <h4 className="text-xs font-bold text-[#091B39] uppercase tracking-wider">
+              <div className="bg-brand-surface rounded-3xl border border-brand-border p-6 shadow-xs space-y-4">
+                <h4 className="text-xs font-bold text-brand-text uppercase tracking-wider">
                   Registration Capacity
                 </h4>
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs font-semibold">
-                    <span className="text-[#414755]">Slots Filled</span>
-                    <span className="text-[#091B39] font-mono">
+                    <span className="text-brand-muted">Slots Filled</span>
+                    <span className="text-brand-text font-mono">
                       {event.registrationCount || 0} / {event.capacity}
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-[#FCFAF8] border border-[#EBE6E2] rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-brand-bg border border-brand-border rounded-full overflow-hidden">
                     <div
                       className="h-full bg-[#E64B24] rounded-full"
                       style={{
@@ -506,29 +521,29 @@ export function EventWorkspacePage() {
                 </div>
               </div>
 
-              <div className="bg-white rounded-3xl border border-[#EBE6E2] p-6 shadow-xs space-y-3">
-                <h4 className="text-xs font-bold text-[#091B39] uppercase tracking-wider">
+              <div className="bg-brand-surface rounded-3xl border border-brand-border p-6 shadow-xs space-y-3">
+                <h4 className="text-xs font-bold text-brand-text uppercase tracking-wider">
                   Timeline Milestones
                 </h4>
-                <div className="space-y-3 text-xs text-[#414755]">
+                <div className="space-y-3 text-xs text-brand-muted">
                   <div className="flex items-start gap-2">
-                    <Clock className="w-4 h-4 text-[#E64B24] shrink-0 mt-0.5" />
+                    <Clock className="w-4 h-4 text-brand-accent shrink-0 mt-0.5" />
                     <div>
-                      <span className="font-bold text-[#091B39] block">Registration Deadline</span>
+                      <span className="font-bold text-brand-text block">Registration Deadline</span>
                       <span>{deadlineFormatted}</span>
                     </div>
                   </div>
                   <div className="flex items-start gap-2">
-                    <Calendar className="w-4 h-4 text-[#E64B24] shrink-0 mt-0.5" />
+                    <Calendar className="w-4 h-4 text-brand-accent shrink-0 mt-0.5" />
                     <div>
-                      <span className="font-bold text-[#091B39] block">Event Starts</span>
+                      <span className="font-bold text-brand-text block">Event Starts</span>
                       <span>{startDateFormatted}</span>
                     </div>
                   </div>
                   <div className="flex items-start gap-2">
-                    <Calendar className="w-4 h-4 text-[#E64B24] shrink-0 mt-0.5" />
+                    <Calendar className="w-4 h-4 text-brand-accent shrink-0 mt-0.5" />
                     <div>
-                      <span className="font-bold text-[#091B39] block">Event Concludes</span>
+                      <span className="font-bold text-brand-text block">Event Concludes</span>
                       <span>{endDateFormatted}</span>
                     </div>
                   </div>
@@ -566,12 +581,18 @@ export function EventWorkspacePage() {
 
         {/* Tab 4: Judging & Rubrics */}
         {activeTab === 'judging' && (
-          <div className="space-y-5">
-          <div className="bg-white rounded-3xl border border-[#EBE6E2] p-8 shadow-xs space-y-8">
-            <div className="border-b border-[#EBE6E2] pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <JudgingWorkspace key={id} event={event}
+            rubricSaved={!saving && JSON.stringify(rubricCriteria) === JSON.stringify(event.rubric ?? [])}
+            onResults={() => setActiveTab('results')} onChanged={async () => {
+              const response = await eventsApi.getEventById(id);
+              setEvent(response.event);
+              if (response.event.judgingStartedAt) setRubricCriteria(response.event.rubric);
+            }}>
+          <div className="bg-brand-surface rounded-3xl border border-brand-border p-8 shadow-xs space-y-8">
+            <div className="border-b border-brand-border pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h3 className="text-xl font-bold text-[#091B39]">Digital Evaluation Rubrics</h3>
-                <p className="text-xs text-[#414755] mt-1">
+                <h3 className="text-xl font-bold text-brand-text">Digital Evaluation Rubrics</h3>
+                <p className="text-xs text-brand-muted mt-1">
                   Define weighted scoring criteria for judges to evaluate candidate submissions.
                 </p>
               </div>
@@ -587,20 +608,20 @@ export function EventWorkspacePage() {
               </Button>
             </div>
 
-            <p className="text-sm">{event.judgingStartedAt ? 'The rubric is locked.' : 'Set percentage weights totaling 100% and save before starting judging.'}</p>
+            <p className="text-sm">{event.judgingStartedAt ? 'The rubric is locked.' : 'Save before generating the first marksheet. Weights are scaled to 100%. Blank weights use the average entered weight, or equal weights if all are blank.'}</p>
             <fieldset disabled={Boolean(event.judgingStartedAt)} className="space-y-5">
             <div className="space-y-3">
               {rubricCriteria.map((crit, index) => (
                 <div
                   key={crit.id || index}
-                  className="space-y-3 rounded-2xl border border-[#EBE6E2] bg-[#FCFAF8] p-4"
+                  className="space-y-3 rounded-2xl border border-brand-border bg-brand-bg p-4"
                 >
                   <div className="grid gap-2 sm:grid-cols-2">
                     <label className="space-y-1 text-xs">Criterion
-                      <input className="block w-full rounded-lg border bg-white p-2" maxLength={120} value={crit.name} onChange={(e) => changeCriterion(index, { name: e.target.value })} />
+                      <input className="block w-full rounded-lg border bg-brand-surface p-2" maxLength={120} value={crit.name} onChange={(e) => changeCriterion(index, { name: e.target.value })} />
                     </label>
                     <label className="space-y-1 text-xs">Description
-                      <input className="block w-full rounded-lg border bg-white p-2" maxLength={500} value={crit.description || ''} onChange={(e) => changeCriterion(index, { description: e.target.value })} />
+                      <input className="block w-full rounded-lg border bg-brand-surface p-2" maxLength={500} value={crit.description || ''} onChange={(e) => changeCriterion(index, { description: e.target.value })} />
                     </label>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
@@ -608,7 +629,7 @@ export function EventWorkspacePage() {
                       <input className="ml-2 w-20 rounded-lg border p-1" type="number" min="1" max="100" step="any" value={crit.maxScore ?? ''} onChange={(e) => changeCriterion(index, { maxScore: e.target.value === '' ? undefined : Number(e.target.value) })} />
                     </label>
                     <label className="text-xs">Weight %
-                      <input className="ml-2 w-20 rounded-lg border p-1" type="number" min="0" max="100" step="0.01" value={crit.weight ?? ''} onChange={(e) => {
+                      <input className="ml-2 w-20 rounded-lg border p-1" type="number" min="0" max="100" step="any" value={crit.weight ?? ''} onChange={(e) => {
                         changeCriterion(index, { weight: e.target.value === '' ? undefined : Number(e.target.value) });
                       }} />
                     </label>
@@ -628,9 +649,9 @@ export function EventWorkspacePage() {
             </div>
 
             {/* Add Criterion */}
-            <div className="p-6 bg-white border border-[#EBE6E2] rounded-2xl space-y-4">
-              <h4 className="text-xs font-bold text-[#091B39] uppercase tracking-wider flex items-center gap-2">
-                <Plus className="w-4 h-4 text-[#E64B24]" />
+            <div className="p-6 bg-brand-surface border border-brand-border rounded-2xl space-y-4">
+              <h4 className="text-xs font-bold text-brand-text uppercase tracking-wider flex items-center gap-2">
+                <Plus className="w-4 h-4 text-brand-accent" />
                 Add Scoring Criterion
               </h4>
 
@@ -641,7 +662,7 @@ export function EventWorkspacePage() {
                     value={newCritName}
                     onChange={(e) => setNewCritName(e.target.value)}
                     placeholder="Criterion name (e.g. Code Architecture, UI/UX, Scalability)"
-                    className="w-full px-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-[#E64B24]"
+                    className="w-full px-4 py-2.5 bg-brand-bg border border-brand-border rounded-xl text-xs text-brand-text focus:outline-none focus:border-[#E64B24]"
                   />
                 </div>
                 <div>
@@ -650,7 +671,7 @@ export function EventWorkspacePage() {
                     value={newCritDesc}
                     onChange={(e) => setNewCritDesc(e.target.value)}
                     placeholder="Description (optional)"
-                    className="w-full px-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-[#E64B24]"
+                    className="w-full px-4 py-2.5 bg-brand-bg border border-brand-border rounded-xl text-xs text-brand-text focus:outline-none focus:border-[#E64B24]"
                   />
                 </div>
                 <div>
@@ -661,7 +682,7 @@ export function EventWorkspacePage() {
                     value={newCritMaxScore}
                     onChange={(e) => setNewCritMaxScore(e.target.value)}
                     placeholder="Max pts"
-                    className="w-full px-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-[#E64B24]"
+                    className="w-full px-4 py-2.5 bg-brand-bg border border-brand-border rounded-xl text-xs text-brand-text focus:outline-none focus:border-[#E64B24]"
                   />
                 </div>
               </div>
@@ -680,12 +701,7 @@ export function EventWorkspacePage() {
             </div>
             </fieldset>
           </div>
-          <JudgingWorkspace event={event} onChanged={async () => {
-            const response = await eventsApi.getEventById(id);
-            setEvent(response.event);
-            if (response.event.judgingStartedAt) setRubricCriteria(response.event.rubric);
-          }} />
-          </div>
+          </JudgingWorkspace>
         )}
 
         {activeTab === 'results' && <ResultsWorkspace key={id} event={event} />}
@@ -698,39 +714,39 @@ export function EventWorkspacePage() {
             {/* General Settings */}
             <form
               onSubmit={handleSaveSettings}
-              className="bg-white rounded-3xl border border-[#EBE6E2] p-8 shadow-xs space-y-6"
+              className="bg-brand-surface rounded-3xl border border-brand-border p-8 shadow-xs space-y-6"
             >
-              <div className="border-b border-[#EBE6E2] pb-4">
-                <h3 className="text-lg font-bold text-[#091B39]">General Event Configuration</h3>
-                <p className="text-xs text-[#414755]">Update event title, description, or capacity.</p>
+              <div className="border-b border-brand-border pb-4">
+                <h3 className="text-lg font-bold text-brand-text">General Event Configuration</h3>
+                <p className="text-xs text-brand-muted">Update event title, description, or capacity.</p>
               </div>
 
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#091B39] uppercase">Event Title</label>
+                  <label className="block text-xs font-bold text-brand-text uppercase">Event Title</label>
                   <input
                     type="text"
                     value={settingsData.title}
                     onChange={(e) => setSettingsData({ ...settingsData, title: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-[#E64B24]"
+                    className="w-full px-4 py-2.5 bg-brand-bg border border-brand-border rounded-xl text-xs text-brand-text focus:outline-none focus:border-[#E64B24]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#091B39] uppercase">Description</label>
+                  <label className="block text-xs font-bold text-brand-text uppercase">Description</label>
                   <textarea
                     rows={3}
                     value={settingsData.description}
                     onChange={(e) =>
                       setSettingsData({ ...settingsData, description: e.target.value })
                     }
-                    className="w-full px-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-[#E64B24]"
+                    className="w-full px-4 py-2.5 bg-brand-bg border border-brand-border rounded-xl text-xs text-brand-text focus:outline-none focus:border-[#E64B24]"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-[#091B39] uppercase">
+                    <label className="block text-xs font-bold text-brand-text uppercase">
                       Venue or Meeting Link
                     </label>
                     <input
@@ -739,12 +755,18 @@ export function EventWorkspacePage() {
                       onChange={(e) =>
                         setSettingsData({ ...settingsData, venueOrLink: e.target.value })
                       }
-                      className="w-full px-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-[#E64B24]"
+                      className="w-full px-4 py-2.5 bg-brand-bg border border-brand-border rounded-xl text-xs text-brand-text focus:outline-none focus:border-[#E64B24]"
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-[#091B39] uppercase">
+                  <div className="space-y-2">
+                  <label className="block text-xs font-semibold" htmlFor="event-registration-deadline">Registration deadline</label>
+                  <input id="event-registration-deadline" className="w-full rounded-xl border bg-brand-bg px-4 py-2"
+                    type="datetime-local" value={settingsData.registrationDeadline} required disabled={Boolean(event.judgingStartedAt)}
+                    onChange={(e) => setSettingsData({ ...settingsData, registrationDeadline: e.target.value })} />
+                </div>
+                <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-brand-text uppercase">
                       Max Capacity
                     </label>
                     <input
@@ -755,7 +777,7 @@ export function EventWorkspacePage() {
                       onChange={(e) =>
                         setSettingsData({ ...settingsData, capacity: e.target.value })
                       }
-                      className="w-full px-4 py-2.5 bg-[#FCFAF8] border border-[#EBE6E2] rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-[#E64B24]"
+                      className="w-full px-4 py-2.5 bg-brand-bg border border-brand-border rounded-xl text-xs text-brand-text focus:outline-none focus:border-[#E64B24]"
                     />
                   </div>
                 </div>
@@ -775,13 +797,13 @@ export function EventWorkspacePage() {
                 <div>
                   <h4 className="text-base font-bold">Danger Zone: Permanent Event Deletion</h4>
                   <p className="text-xs text-rose-700 mt-0.5">
-                    Deleting this event permanently removes all registration schemas, participant records, and judging scores. Exactly 1 event quota slot will be released back to your account.
+                    Deleting this event removes the workspace and releases one quota slot. Issued certificate verification records and claimed downloads are retained independently.
                   </p>
                 </div>
               </div>
 
-              <div className="p-4 bg-white border border-rose-200 rounded-2xl space-y-3">
-                <p className="text-xs text-[#091B39] font-medium">
+              <div className="p-4 bg-brand-surface border border-rose-200 rounded-2xl space-y-3">
+                <p className="text-xs text-brand-text font-medium">
                   To confirm permanent deletion, type <strong className="text-rose-600 font-mono">DELETE</strong> below:
                 </p>
                 <div className="flex flex-col sm:flex-row gap-3">
@@ -789,8 +811,9 @@ export function EventWorkspacePage() {
                     type="text"
                     value={deleteConfirmation}
                     onChange={(e) => setDeleteConfirmation(e.target.value)}
+                    aria-label="Type DELETE to confirm event deletion"
                     placeholder="Type DELETE"
-                    className="px-4 py-2 border border-rose-300 rounded-xl text-xs text-[#091B39] focus:outline-none focus:border-rose-600"
+                    className="px-4 py-2 border border-rose-300 rounded-xl text-xs text-brand-text focus:outline-none focus:border-rose-600"
                   />
                   <Button
                     variant="burgundy"

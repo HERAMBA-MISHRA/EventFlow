@@ -10,7 +10,6 @@ import {
   Settings,
   LogOut,
   Shield,
-  FileCheck2,
   FolderKanban,
   Activity,
   Layers,
@@ -56,30 +55,29 @@ export function DashboardLayout({ children, title, subtitle }) {
         { name: 'Platform Overview', href: '/admin', icon: LayoutDashboard },
         { name: 'Organizer Management', href: '/admin?tab=organizers', icon: Users },
         { name: 'Platform Events', href: '/admin?tab=events', icon: Calendar, badge: 'Monitor' },
+        { name: 'Credential Registry', href: '/admin/credentials', icon: Award },
       ],
     },
     organizer: {
       roleBadge: 'Event Organizer',
       badgeVariant: 'primary',
-      accentColor: 'text-[#E64B24]',
-      activeBg: 'bg-[#E64B24]/10 text-[#E64B24] font-semibold',
+      accentColor: 'text-brand-accent',
+      activeBg: 'bg-[#E64B24]/10 text-brand-accent font-semibold',
       navItems: [
         { name: 'Organizer Hub', href: '/organizer', icon: LayoutDashboard },
         { name: 'Create New Event', href: '/events/create', icon: Calendar },
-        { name: 'Workspace Settings', href: '#', icon: Settings },
       ],
     },
     participant: {
       roleBadge: 'Event Participant',
       badgeVariant: 'neutral',
-      accentColor: 'text-[#091B39]',
-      activeBg: 'bg-[#091B39]/10 text-[#091B39] font-semibold',
+      accentColor: 'text-brand-text',
+      activeBg: 'bg-[#091B39]/10 text-brand-text font-semibold',
       navItems: [
         { name: 'Participant Hub', href: '/participant', icon: LayoutDashboard },
-        { name: 'My Registrations', href: '#', icon: Calendar },
-        { name: 'Submissions', href: '#', icon: Layers },
+        { name: 'My Events', href: '/participant#registrations', icon: Calendar },
+        { name: 'My Results', href: '/participant#results', icon: Layers },
         { name: 'My Certificates', href: '/participant#certificates', icon: Award },
-        { name: 'Profile & Preferences', href: '#', icon: Settings },
       ],
     },
   };
@@ -87,7 +85,6 @@ export function DashboardLayout({ children, title, subtitle }) {
   const currentRoleConfig = roleConfig[role] || roleConfig.organizer;
 
   const isActive = (href) => {
-    if (href === '#') return false;
     if (href.includes('?')) {
       return `${location.pathname}${location.search}` === href;
     }
@@ -98,7 +95,7 @@ export function DashboardLayout({ children, title, subtitle }) {
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
 
   return (
-    <div className="min-h-screen bg-[#FCFAF8] flex text-[#091B39] selection:bg-[#E64B24]/10 selection:text-[#091B39]">
+    <div className="min-h-screen bg-brand-bg flex text-brand-text selection:bg-[#E64B24]/10 selection:text-brand-text">
       
       {/* Mobile Drawer Backdrop */}
       {sidebarOpen && (
@@ -111,13 +108,13 @@ export function DashboardLayout({ children, title, subtitle }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-white border-r border-[#EBE6E2] flex flex-col transition-transform duration-300 ease-in-out md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-brand-surface border-r border-brand-border flex flex-col transition-transform duration-300 ease-in-out md:translate-x-0 ${
           sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
         aria-label="Dashboard Sidebar"
       >
         {/* Brand Header */}
-        <div className="h-18 px-6 border-b border-[#EBE6E2] flex items-center justify-between">
+        <div className="h-18 px-6 border-b border-brand-border flex items-center justify-between">
           <Link
             to="/"
             className="flex items-center gap-3 group focus:outline-none"
@@ -133,7 +130,7 @@ export function DashboardLayout({ children, title, subtitle }) {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="md:hidden p-2 rounded-xl text-[#414755] hover:bg-[#FCFAF8] focus:outline-none"
+            className="md:hidden p-2 rounded-xl text-brand-muted hover:bg-brand-bg focus:outline-none"
             aria-label="Close sidebar"
           >
             <X className="w-5 h-5" />
@@ -141,27 +138,27 @@ export function DashboardLayout({ children, title, subtitle }) {
         </div>
 
         {/* Current Workspace Role Indicator */}
-        <div className="px-6 py-4 border-b border-[#EBE6E2] bg-[#FCFAF8]/60">
+        <div className="px-6 py-4 border-b border-brand-border bg-brand-bg/60">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-[#414755] uppercase tracking-wider">
+            <span className="text-[0.6875rem] font-bold text-brand-muted uppercase tracking-wider">
               Portal Mode
             </span>
-            <Badge variant="primary" size="sm" className="capitalize text-[10px] py-0.5">
+            <Badge variant="primary" size="sm" className="capitalize text-[0.625rem] py-0.5">
               {role}
             </Badge>
           </div>
-          <p className="text-xs font-semibold text-[#091B39] mt-1">
+          <p className="text-xs font-semibold text-brand-text mt-1">
             {currentRoleConfig.roleBadge}
           </p>
         </div>
 
         {/* Navigation Section */}
         <div className="flex-1 overflow-y-auto px-4 py-5 space-y-1">
-          <p className="px-3 pb-2 text-[10px] font-bold text-[#414755]/70 uppercase tracking-wider">
+          <p className="px-3 pb-2 text-[0.625rem] font-bold text-brand-muted/70 uppercase tracking-wider">
             Main Navigation
           </p>
 
-          {[...currentRoleConfig.navItems, { name: 'Judge Assignments', href: '/judge', icon: FileCheck2 }].map((item) => {
+          {[...currentRoleConfig.navItems, { name: 'Account Settings', href: '/settings', icon: Settings }].map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
 
@@ -173,20 +170,20 @@ export function DashboardLayout({ children, title, subtitle }) {
                 className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs transition-all duration-200 group ${
                   active
                     ? currentRoleConfig.activeBg
-                    : 'text-[#414755] hover:text-[#091B39] hover:bg-[#FCFAF8]'
+                    : 'text-brand-muted hover:text-brand-text hover:bg-brand-bg'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <Icon
                     className={`w-4 h-4 transition-colors ${
-                      active ? currentRoleConfig.accentColor : 'text-[#414755] group-hover:text-[#091B39]'
+                      active ? currentRoleConfig.accentColor : 'text-brand-muted group-hover:text-brand-text'
                     }`}
                   />
                   <span>{item.name}</span>
                 </div>
 
                 {item.badge && (
-                  <span className="text-[10px] font-medium bg-[#EBE6E2]/70 text-[#414755] px-2 py-0.5 rounded-md">
+                  <span className="text-[0.625rem] font-medium bg-brand-border/70 text-brand-muted px-2 py-0.5 rounded-md">
                     {item.badge}
                   </span>
                 )}
@@ -196,17 +193,17 @@ export function DashboardLayout({ children, title, subtitle }) {
         </div>
 
         {/* User Account & Logout Footer */}
-        <div className="p-4 border-t border-[#EBE6E2] bg-white">
-          <div className="p-3 rounded-2xl bg-[#FCFAF8] border border-[#EBE6E2] flex items-center justify-between gap-3">
+        <div className="p-4 border-t border-brand-border bg-brand-surface">
+          <div className="p-3 rounded-2xl bg-brand-bg border border-brand-border flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-[#091B39] text-white flex items-center justify-center font-bold text-xs shrink-0 select-none">
                 {userInitial}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-[#091B39] truncate">
+                <p className="text-xs font-bold text-brand-text truncate">
                   {user?.name || 'Account'}
                 </p>
-                <p className="text-[11px] text-[#414755] truncate font-mono">
+                <p className="text-[0.6875rem] text-brand-muted truncate font-mono">
                   {user?.email || 'authenticated'}
                 </p>
               </div>
@@ -216,7 +213,7 @@ export function DashboardLayout({ children, title, subtitle }) {
               type="button"
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="p-1.5 rounded-lg text-[#414755] hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-brand-muted hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
               title="Sign Out"
               aria-label="Sign Out"
             >
@@ -230,23 +227,23 @@ export function DashboardLayout({ children, title, subtitle }) {
       <div className="flex-1 flex flex-col min-w-0 md:pl-72">
         
         {/* Top Header */}
-        <header className="h-18 sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-[#EBE6E2] px-6 sm:px-8 flex items-center justify-between gap-4">
+        <header className="h-18 sticky top-0 z-30 bg-brand-surface/80 backdrop-blur-md border-b border-brand-border px-6 sm:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="md:hidden p-2 rounded-xl text-[#091B39] hover:bg-[#FCFAF8] border border-[#EBE6E2]"
+              className="md:hidden p-2 rounded-xl text-brand-text hover:bg-brand-bg border border-brand-border"
               aria-label="Open sidebar"
             >
               <Menu className="w-5 h-5" />
             </button>
 
             <div>
-              <h1 className="text-base sm:text-lg font-bold text-[#091B39] tracking-tight">
+              <h1 className="text-base sm:text-lg font-bold text-brand-text tracking-tight">
                 {title || 'Command Dashboard'}
               </h1>
               {subtitle && (
-                <p className="text-xs text-[#414755] hidden sm:block">
+                <p className="text-xs text-brand-muted hidden sm:block">
                   {subtitle}
                 </p>
               )}
@@ -254,7 +251,7 @@ export function DashboardLayout({ children, title, subtitle }) {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-[#414755] font-medium bg-[#FCFAF8] px-3 py-1.5 rounded-full border border-[#EBE6E2]">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-brand-muted font-medium bg-brand-bg px-3 py-1.5 rounded-full border border-brand-border">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span className="capitalize">{user?.role || 'Authenticated'}</span>
             </span>
@@ -265,7 +262,7 @@ export function DashboardLayout({ children, title, subtitle }) {
               icon={LogOut}
               disabled={isLoggingOut}
               onClick={handleLogout}
-              className="border-[#EBE6E2] text-xs text-[#091B39] hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
+              className="border-brand-border text-xs text-brand-text hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
             >
               {isLoggingOut ? 'Signing out...' : 'Sign Out'}
             </Button>

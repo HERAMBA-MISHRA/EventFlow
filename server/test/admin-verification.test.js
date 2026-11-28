@@ -1,7 +1,7 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import cookieParser from 'cookie-parser';
-import dotenv from 'dotenv';
+import { requireIsolatedDatabase } from './require-isolated.js';
 import { connectDB, disconnectDB } from '../config/db.js';
 import Organizer from '../models/Organizer.js';
 import Event from '../models/Event.js';
@@ -14,7 +14,7 @@ import authRouter from '../routes/auth.js';
 import adminRouter from '../routes/admin.js';
 import eventsRouter from '../routes/events.js';
 
-dotenv.config();
+requireIsolatedDatabase();
 
 class CookieJar {
   constructor() {
