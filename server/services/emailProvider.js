@@ -14,7 +14,7 @@ let gmailCooldownUntil = 0;
 
 export function getEmailProviderName() {
   const name = process.env.EMAIL_PROVIDER?.trim().toLowerCase() || 'resend';
-  return ['gmail', 'resend'].includes(name) ? name : 'unsupported';
+  return ['gmail', 'resend', 'mailjet'].includes(name) ? name : 'unsupported';
 }
 
 export function getEmailQueueDelay() {
@@ -50,11 +50,15 @@ export function getEmailProviderStatus() {
       configurationWarning: config.warning,
     };
   }
+  if (provider === 'mailjet') {
+    const { sender, error } = mailjetConfig();
+    return { provider, configured: !error, from: sender ? formatSender(sender) : null, configurationError: error };
+  }
   return {
     configured: provider === 'resend' && hasKey && hasFrom,
     provider,
     from: hasFrom ? from : null,
-    configurationError: provider === 'unsupported' ? 'Set EMAIL_PROVIDER to gmail or resend.' : undefined,
+    configurationError: provider === 'unsupported' ? 'Set EMAIL_PROVIDER to gmail, resend or mailjet.' : undefined,
   };
 }
 
@@ -185,6 +189,103 @@ function sendWithGmail(payload) {
   return send;
 }
 
+function mailbox(header) {
+  const parts = /^(.*?)\s*<([^<>]+)>$/.exec(header);
+  return { name: parts?.[1] || '', address: (parts?.[2] || header).trim() };
+}
+
+function mailjetConfig() {
+  const key = process.env.MAILJET_API_KEY?.trim();
+  const secret = process.env.MAILJET_API_SECRET?.trim();
+  const sender = mailbox(stripHeaderBreaks(process.env.EMAIL_FROM));
+  if (!EMAIL_ADDRESS_REGEX.test(sender.address)) {
+    return { error: 'Mailjet requires a valid, verified EMAIL_FROM address.' };
+  }
+  if (!key || !secret) return { sender, error: 'Mailjet requires MAILJET_API_KEY and MAILJET_API_SECRET.' };
+  return { sender, key, secret };
+}
+
+function mailjetAddress({ name, address }) {
+  return { Email: address, ...(name ? { Name: name } : {}) };
+}
+
+function mailjetFailure(code, error, { uncertain = false, retryable = false } = {}) {
+  return { ok: false, code, error, uncertain, retryable };
+}
+
+function mailjetRejection(status, errors) {
+  if (status >= 500 || status === 408 || status === 409 || errors.some((entry) => entry?.StatusCode >= 500)) {
+    return mailjetFailure('MAILJET_UNCERTAIN', 'Mailjet acceptance is unknown. Review before sending again.', { uncertain: true });
+  }
+  if (status === 401 || errors.some((entry) => entry?.StatusCode === 401)) {
+    return mailjetFailure('MAILJET_AUTH_FAILED', 'Mailjet authentication failed. Check MAILJET_API_KEY and MAILJET_API_SECRET.');
+  }
+  if (status === 402 || errors.some((entry) => entry?.StatusCode === 402 ||
+    /(?:quota|daily limit|monthly limit|sending limit|credit limit)/i.test(entry?.ErrorMessage || ''))) {
+    return mailjetFailure('MAILJET_QUOTA', 'Mailjet rejected the message due to a sending limit. Check your quota before retrying.');
+  }
+  if (status === 429 || errors.some((entry) => entry?.StatusCode === 429)) {
+    return mailjetFailure('MAILJET_RATE_LIMITED', 'Mailjet rate-limited the request. Wait before retrying.', { retryable: true });
+  }
+  if (status === 403 || errors.some((entry) => entry?.StatusCode === 403)) {
+    return mailjetFailure('MAILJET_FORBIDDEN', 'Mailjet denied the send. Check the approved sender and API key permissions.');
+  }
+  return mailjetFailure('MAILJET_REJECTED', 'Mailjet rejected the message. Check the recipient, message and attachments.');
+}
+
+async function sendWithMailjet(payload) {
+  const { sender, key, secret, error } = mailjetConfig();
+  if (error) return mailjetFailure('PROVIDER_NOT_CONFIGURED', error);
+  const attachments = [];
+  for (const attachment of payload.attachments || []) {
+    const { filename, content, contentType } = attachment || {};
+    const base64 = Buffer.isBuffer(content) ? content.toString('base64') : content;
+    if (!filename || typeof base64 !== 'string' || !base64 ||
+      base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
+      return mailjetFailure('INVALID_ATTACHMENT', 'Provide attachment content as a Buffer or a base64 string.');
+    }
+    attachments.push({ Filename: filename, ContentType: contentType || 'application/octet-stream', Base64Content: base64 });
+  }
+  const message = {
+    From: mailjetAddress(sender),
+    To: [{ Email: payload.to[0] }],
+    Subject: payload.subject,
+    TextPart: payload.text,
+    HTMLPart: payload.html,
+    ...(payload.reply_to ? { ReplyTo: mailjetAddress(mailbox(payload.reply_to)) } : {}),
+    ...(attachments.length ? { Attachments: attachments } : {}),
+    // Keep private claim URLs out of provider click-tracking redirects.
+    TrackClicks: 'disabled',
+  };
+  try {
+    const response = await fetch('https://api.mailjet.com/v3.1/send', {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ Messages: [message] }),
+      signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+    });
+    const data = await response.json().catch(() => null);
+    const result = Array.isArray(data?.Messages) && data.Messages.length === 1 ? data.Messages[0] : null;
+    const errors = Array.isArray(result?.Errors) ? result.Errors : [data];
+    if (!response.ok || result?.Status === 'error') return mailjetRejection(response.status, errors);
+    const recipients = result?.To;
+    const recipient = Array.isArray(recipients) && recipients.length === 1 ? recipients[0] : null;
+    const id = typeof recipient?.MessageUUID === 'string' ? recipient.MessageUUID.trim() : '';
+    if (result?.Status === 'success' && typeof recipient?.Email === 'string' && recipient.Email.toLowerCase() === payload.to[0] && id) {
+      return { ok: true, messageId: id };
+    }
+    return mailjetFailure('MAILJET_UNCERTAIN', 'Mailjet returned no clear acceptance. Review before sending again.', { uncertain: true });
+  } catch (failure) {
+    const timeout = failure?.name === 'TimeoutError' || failure?.name === 'AbortError';
+    return mailjetFailure(timeout ? 'MAILJET_TIMEOUT' : 'MAILJET_NETWORK_ERROR',
+      'Mailjet acceptance is unknown after a request failure. Review before sending again.', { uncertain: true });
+  }
+}
+
 /**
  * Sends a single transactional/campaign email via the active provider.
  * Structured to support future attachments (e.g. certificates).
@@ -238,8 +339,9 @@ export async function sendEmail({ to, subject, html, text, replyTo, attachments,
 
   const provider = getEmailProviderName();
   if (provider === 'gmail') return sendWithGmail(payload);
+  if (provider === 'mailjet') return sendWithMailjet(payload);
   if (provider !== 'resend') {
-    return { ok: false, retryable: false, code: 'PROVIDER_NOT_CONFIGURED', error: 'Set EMAIL_PROVIDER to gmail or resend.' };
+    return { ok: false, retryable: false, code: 'PROVIDER_NOT_CONFIGURED', error: 'Set EMAIL_PROVIDER to gmail, resend or mailjet.' };
   }
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey || !EMAIL_ADDRESS_REGEX.test(extractEmailAddress(from))) {

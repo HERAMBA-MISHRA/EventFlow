@@ -612,3 +612,144 @@ test('Gmail throttling pauses further SMTP submissions', async (t) => {
   assert.equal((await sendEmail(payload)).code, 'GMAIL_THROTTLED');
   assert.equal(transport.send.mock.callCount(), 1);
 });
+
+function mockMailjet(t, respond) {
+  resetEmailTransport();
+  const config = {
+    EMAIL_PROVIDER: 'mailjet', MAILJET_API_KEY: 'mailjet-test-key', MAILJET_API_SECRET: 'mailjet-test-secret',
+    EMAIL_FROM: 'EventFlow <sender@example.com>', EMAIL_REPLY_TO: 'Support <reply@example.com>',
+  };
+  const original = Object.fromEntries(Object.keys(config).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, config);
+  t.after(() => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  const localFetch = globalThis.fetch;
+  return t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://api.mailjet.com/v3.1/send') return respond(options);
+    if (typeof url === 'string' && url.startsWith(base + '/')) return localFetch(url, options);
+    throw new Error('Unexpected outbound request in test');
+  });
+}
+
+const jetResponse = (status, data) => new Response(JSON.stringify(data), { status });
+const jetAccepted = (email) => jetResponse(200, {
+  Messages: [{ Status: 'success', To: [{ Email: email, MessageUUID: 'mailjet-message-fixture' }] }],
+});
+
+test('Mailjet validates configuration and sends MIME attachments, text, HTML and reply-to over HTTPS', async (t) => {
+  const transport = mockMailjet(t, () => jetAccepted('recipient@example.com'));
+  const payload = {
+    to: 'recipient@example.com', subject: 'Results', text: 'Plain results', html: '<p>HTML results</p>',
+    attachments: [
+      { filename: 'certificate.pdf', content: Buffer.from('%PDF'), contentType: 'application/pdf' },
+      { filename: 'results.csv', content: 'cmFuaw==', contentType: 'text/csv' },
+    ],
+  };
+  process.env.MAILJET_API_SECRET = '';
+  assert.match(getEmailProviderStatus().configurationError, /MAILJET_API_SECRET/);
+  assert.equal((await sendEmail(payload)).code, 'PROVIDER_NOT_CONFIGURED');
+  assert.equal(transport.mock.callCount(), 0);
+  process.env.MAILJET_API_SECRET = 'mailjet-test-secret';
+  assert.equal((await sendEmail({ ...payload, attachments: [null] })).code, 'INVALID_ATTACHMENT');
+  assert.equal(transport.mock.callCount(), 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(getEmailProviderStatus())), {
+    provider: 'mailjet', configured: true, from: 'EventFlow <sender@example.com>',
+  });
+  assert.deepEqual(await sendEmail(payload), { ok: true, messageId: 'mailjet-message-fixture' });
+  const [url, request] = transport.mock.calls[0].arguments;
+  assert.equal(url, 'https://api.mailjet.com/v3.1/send');
+  assert.equal(request.method, 'POST');
+  assert.equal(request.redirect, 'error');
+  assert.equal(request.headers.Authorization, 'Basic ' + Buffer.from('mailjet-test-key:mailjet-test-secret').toString('base64'));
+  assert.ok(request.signal instanceof AbortSignal);
+  assert.deepEqual(JSON.parse(request.body), { Messages: [{
+    From: { Email: 'sender@example.com', Name: 'EventFlow' },
+    To: [{ Email: 'recipient@example.com' }],
+    Subject: 'Results', TextPart: 'Plain results', HTMLPart: '<p>HTML results</p>',
+    ReplyTo: { Email: 'reply@example.com', Name: 'Support' },
+    Attachments: [
+      { Filename: 'certificate.pdf', ContentType: 'application/pdf', Base64Content: Buffer.from('%PDF').toString('base64') },
+      { Filename: 'results.csv', ContentType: 'text/csv', Base64Content: 'cmFuaw==' },
+    ],
+    TrackClicks: 'disabled',
+  }] });
+});
+
+test('Mailjet rejects HTTP and message errors and conservatively holds uncertain failures', async (t) => {
+  const outcomes = [
+    jetResponse(401, { ErrorMessage: 'mailjet-test-secret' }),
+    jetResponse(200, { Messages: [{ Status: 'error', Errors: [{ StatusCode: 400, ErrorMessage: 'private body' }] }] }),
+    jetResponse(200, { Messages: [{ Status: 'error', Errors: [{ StatusCode: 403, ErrorMessage: 'unverified sender' }] }] }),
+    jetResponse(429, {}),
+    jetResponse(200, { Messages: [{ Status: 'error', Errors: [{ StatusCode: 400, ErrorMessage: 'daily limit exceeded' }] }] }),
+    jetResponse(500, {}),
+    jetResponse(200, { Messages: [{ Status: 'success', To: [] }] }),
+    jetAccepted('different@example.com'),
+    new TypeError('network failure with mailjet-test-secret'),
+    new DOMException('timeout with private body', 'TimeoutError'),
+  ];
+  const transport = mockMailjet(t, () => {
+    const result = outcomes.shift();
+    if (result instanceof Error) throw result;
+    return result;
+  });
+  const payload = { to: 'recipient@example.com', subject: 'Test', text: 'private body' };
+  const expectations = [
+    ['MAILJET_AUTH_FAILED', false, false], ['MAILJET_REJECTED', false, false], ['MAILJET_FORBIDDEN', false, false],
+    ['MAILJET_RATE_LIMITED', true, false], ['MAILJET_QUOTA', false, false], ['MAILJET_UNCERTAIN', false, true],
+    ['MAILJET_UNCERTAIN', false, true], ['MAILJET_UNCERTAIN', false, true],
+    ['MAILJET_NETWORK_ERROR', false, true], ['MAILJET_TIMEOUT', false, true],
+  ];
+  for (const [code, retryable, uncertain] of expectations) {
+    const result = await sendEmail(payload);
+    assert.deepEqual([result.ok, result.code, result.retryable, result.uncertain], [false, code, retryable, uncertain]);
+    assert.doesNotMatch(result.error, /mailjet-test-secret|private body/);
+  }
+  assert.equal(transport.mock.callCount(), expectations.length);
+});
+
+test('Mailjet registration confirmation and restart recovery preserve acceptance and prevent duplicate sends', async (t) => {
+  let accepted = false;
+  const transport = mockMailjet(t, (request) => {
+    if (!accepted) throw new DOMException('fixture timeout', 'TimeoutError');
+    return jetAccepted(JSON.parse(request.body).Messages[0].To[0].Email);
+  });
+  const eventPath = '/api/events/' + eventDoc._id + '/emails';
+  assert.equal((await owner.api(eventPath + '/settings', 'PATCH', { autoConfirmEmail: true }, true)).status, 200);
+  const email = 'mailjet-fixture-' + runId + '@example.com';
+  const registration = await guest.api('/api/register/' + eventDoc.slug, 'POST', {
+    answers: { fullName: 'Mailjet Fixture', email },
+  });
+  assert.equal(registration.status, 201);
+  assert.equal(registration.headers.get('X-Confirmation-Email-Status'), 'failed');
+  const delivery = await EmailDelivery.findOne({ eventId: eventDoc._id, recipientEmail: email }).lean();
+  assert.equal(delivery.provider, 'mailjet');
+  assert.ok(delivery.uncertainSince);
+  const stale = await EmailDelivery.create({
+    campaignId: delivery.campaignId, eventId: eventDoc._id, recipientEmail: email,
+    registrationId: delivery.registrationId, provider: 'mailjet', status: 'processing', attemptCount: 1,
+    processingStartedAt: new Date(Date.now() - 6 * 60_000),
+  });
+  await EmailDelivery.create({
+    campaignId: delivery.campaignId, eventId: eventDoc._id, recipientEmail: email,
+    registrationId: delivery.registrationId, provider: 'mailjet', status: 'pending',
+  });
+  accepted = true;
+  await recoverInterruptedEmailJobs();
+  const outcome = await waitForCampaign(eventDoc._id, delivery.campaignId);
+  assert.equal(outcome.campaign.acceptedCount, 1);
+  const resumed = outcome.deliveries.find(({ status }) => status === 'provider_accepted');
+  assert.equal(resumed.provider, 'mailjet');
+  assert.equal((await EmailDelivery.findById(stale.id)).status, 'failed');
+  assert.equal(outcome.deliveries.filter(({ needsReview }) => needsReview).length, 2);
+  for (const provider of ['mailjet', 'resend']) {
+    process.env.EMAIL_PROVIDER = provider;
+    const response = await owner.api(eventPath + '/campaigns/' + delivery.campaignId + '/retry', 'POST', undefined, true);
+    assert.equal((await response.json()).retriedCount, 0);
+  }
+  assert.equal(transport.mock.calls.filter(({ arguments: [url] }) => url === 'https://api.mailjet.com/v3.1/send').length, 2);
+});

@@ -1,10 +1,10 @@
 import express from 'express';
-import { isDBConnected, getDBStatusString } from '../config/db.js';
+import { isDBConnected } from '../config/db.js';
 
 const router = express.Router();
 
 /**
- * GET /api/health/db
+ * GET /api/health or /api/health/db
  * Checks MongoDB Atlas connection health.
  *
  * Success (200):
@@ -20,7 +20,7 @@ const router = express.Router();
  *   "message": "Database is not connected"
  * }
  */
-router.get('/db', (req, res) => {
+router.get(['/', '/db'], (req, res) => {
   if (isDBConnected()) {
     return res.status(200).json({
       success: true,

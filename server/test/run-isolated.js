@@ -27,6 +27,8 @@ try {
     GMAIL_USER: '',
     GMAIL_APP_PASSWORD: '',
     RESEND_API_KEY: '',
+    MAILJET_API_KEY: '',
+    MAILJET_API_SECRET: '',
     EMAIL_FROM: '',
     EMAIL_REPLY_TO: '',
     CORS_ORIGIN: 'http://localhost:5173',

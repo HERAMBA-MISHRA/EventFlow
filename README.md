@@ -238,20 +238,24 @@ git diff --check
 
 The repository has no lint script. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for release verification results and pending checks.
 
-## Northflank preparation
+## Render and Mailjet setup
 
-Use the included Dockerfile for one Node.js 24 service serving Vite's built assets and Express APIs on the same origin. The Vite build uses `npm run build`; runtime starts with `node server/index.js` (`npm run server` locally). The process binds to `0.0.0.0`. Configure Northflank to route one public HTTP port to the container's `PORT` (default 5000), terminate HTTPS at ingress, and add an HTTP readiness check at `/api/health/db`. Attach an organization-controlled stable public domain before issuing credentials. The Express SPA fallback serves direct routes such as `/verify/:publicId`, `/judge` and the claim pages. Unknown API paths return JSON 404. Confirm the ingress supplies the HTTPS forwarding header expected by Express's single trusted proxy hop. Keep the direct backend off the public network except through that ingress. [Public port configuration](https://northflank.com/docs/v1/application/network/configure-ports) ? [Health checks](https://northflank.com/docs/v1/application/observe/configure-health-checks)
+1. Create a [Mailjet Free account](https://documentation.mailjet.com/hc/en-us/articles/8625025643803-Mailjet-Subscription-Management). Add `eventflow22@gmail.com` under Sender Domains & Addresses and use the mailbox confirmation to activate it. Check that it is approved for the API key you will use. Gmail sender verification and inbox delivery require manual confirmation. [Sender verification](https://documentation.mailjet.com/hc/en-us/articles/360042759253-How-to-add-a-sender-address)
+2. Copy the key and secret from [API Key Management](https://documentation.mailjet.com/hc/en-us/articles/360043225693-What-is-an-API-key). Set these values in your private local environment.
 
-| Configuration | Variable names |
-|---|---|
-| Service | `NODE_ENV`, `PORT`, `SERVE_FRONTEND`, optional `FRONTEND_DIST_DIR` |
-| Database and sessions | `MONGODB_URI`, `MONGODB_DB_NAME`, `SESSION_SECRET` |
-| Public origin and CORS | `PUBLIC_APP_URL`, optional `CORS_ORIGIN` for a separate trusted frontend origin |
-| Vite build | Optional `VITE_API_URL`, `VITE_PUBLIC_APP_URL`. Leave them unset for the same-origin image. |
-| Email | `EMAIL_PROVIDER`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO`, plus `GMAIL_USER` and `GMAIL_APP_PASSWORD` for Gmail or `RESEND_API_KEY` for Resend |
-| Certificate delivery/rendering | `CERTIFICATE_CLAIM_SECRET`, optional `CERTIFICATE_FONT_PATH` |
+   ```env
+   EMAIL_PROVIDER=mailjet
+   MAILJET_API_KEY=
+   MAILJET_API_SECRET=
+   EMAIL_FROM="EventFlow <eventflow22@gmail.com>"
+   EMAIL_REPLY_TO=eventflow22@gmail.com
+   ```
 
-Set secrets at runtime in private configuration. Keep `SESSION_SECRET` and `CERTIFICATE_CLAIM_SECRET` stable and at least 32 characters. Provide `PUBLIC_APP_URL` as the final HTTPS origin without an app path or query. Preserve the existing domain or maintain redirects if it changes. Existing printed QR codes still target the original domain. A separate frontend, if required, must be same-site with the API and use credentialed requests, a matching CORS origin and compatible Secure/Lax cookies. Validate actual browser behavior. Provide a stable font path across releases if issuing with a custom font for glyph coverage. Store durable credentials in MongoDB and keep delivery batch sizes within provider and service limits.
+3. Restart the local API. Sign in as a test organizer with a mailbox you control and use **Send Test** in the event's email workspace. Check the provider activity and the inbox or spam folder. Provider acceptance alone does not establish inbox delivery.
+4. In Render, configure a single **Free Web Service** using the existing Dockerfile. Use `NODE_ENV=production`, `SERVE_FRONTEND=true`, and `PORT=10000` or Render's supplied port. Set `PUBLIC_APP_URL` and `CORS_ORIGIN` to the service's final HTTPS origin. Leave `VITE_API_URL` unset for the same-origin build. Add private runtime values for `MONGODB_URI`, `MONGODB_DB_NAME`, `SESSION_SECRET`, `CERTIFICATE_CLAIM_SECRET`, and the Mailjet variables above. Keep the session and certificate claim secrets stable and at least 32 characters. Allow service connectivity to the Atlas replica set. Set the Render health check to `/api/health`. [Render web services](https://render.com/docs/web-services) ? [Render health checks](https://render.com/docs/health-checks)
+5. After deployment approval, deploy and verify health, authenticated navigation, and direct links. Send one controlled test email from the hosted organizer workspace and inspect provider activity and inbox delivery. Verify a test registration and a certificate PDF attachment before sending a larger campaign. Keep the public origin stable or preserve redirects for issued QR codes.
+
+Render Free blocks SMTP ports 25, 465, and 587. Mailjet sends through its HTTPS API. Gmail SMTP and Resend remain selectable for other environments. Render spins down idle Free services after 15 minutes. Email workers cannot run during sleep. Pending work stays in MongoDB and resumes when EventFlow starts. Interrupted attempts whose acceptance is unknown are held for review. Mailjet's documented Free allowance is 200 emails per day and 6,000 per month. Mailjet can queue sends over the daily allowance. EventFlow records provider acceptance separately from delivery. Definite failures remain subject to the existing bounded manual retry, and ambiguous Mailjet attempts remain held even if the provider changes. [Render Free limits](https://render.com/docs/free) ? [Mailjet Free plan limits](https://documentation.mailjet.com/hc/en-us/articles/19154256993051-Understanding-Mailjet-Free-Plan-Limits)
 
 ### Release verification checklist
 

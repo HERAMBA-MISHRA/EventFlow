@@ -1,5 +1,15 @@
 # EventFlow — Project Status & Full-Stack Development Roadmap
 
+## Mailjet integration and Render preparation
+
+Mailjet is selectable with `EMAIL_PROVIDER=mailjet`. The existing provider interface now supports Mailjet Send API v3.1 over HTTPS, including HTML and text bodies, sender and reply-to names, and Base64 attachments. The Gmail SMTP and Resend paths remain available. Mailjet HTTP and message-level errors return safe summaries. Uncertain outcomes enter the existing manual-review hold, including after a provider switch. Definite failures use the existing bounded manual retry. A provider-accepted message can still be delayed or fail inbox delivery.
+
+- **Files changed.** `server/services/emailProvider.js` adds the adapter. `server/services/emailQueue.js` and `server/models/EmailDelivery.js` record the provider and protect uncertain deliveries. `server/routes/health.js` exposes the MongoDB readiness check at `/api/health` and preserves `/api/health/db`. `server/test/email.test.js` adds Mailjet mocks and queue coverage. `server/test/run-isolated.js` clears inherited Mailjet credentials. `.env.example` and `README.md` document setup. No dependency, frontend, Dockerfile or Docker ignore changes were needed.
+- **Verification.** `npm.cmd run test:emails` passed all 17 cases. `npm.cmd test` passed 130 checks across ten suites, including the authentication integration and certificate workflow tests. The tests used disposable MongoDB and mocked outbound delivery. Recovery resumed a pending record and held stale or timed-out Mailjet attempts, including after switching providers. Vite production build and Git whitespace checks passed. The existing large-bundle warning remains.
+- **Render readiness.** A local production-mode smoke with isolated MongoDB verified `0.0.0.0`, the configured port, both health paths, SPA deep links, HTTPS-forwarded Secure/HttpOnly/Lax session cookies, production CORS, and certificate links using `PUBLIC_APP_URL`. Docker was unavailable locally. Hosted startup, actual proxy behavior, sender approval, API acceptance and inbox delivery remain unverified.
+- **Next steps.** Activate the sender for your Mailjet key, set private runtime variables, and use one controlled mailbox test locally. After deployment approval, configure a single Render Free Docker service with `/api/health` and an HTTPS public origin. Confirm Atlas connectivity and hosted delivery. Workers pause while the Free instance sleeps. Pending jobs remain in MongoDB. See the [Render and Mailjet setup guide](README.md#render-and-mailjet-setup).
+
+
 ## EventFlow 1.0 release candidate
 
 The release candidate is implemented locally. Hosted acceptance, a Docker image build, and physical printed-QR scanning remain pending. No production service, live database, or mail provider was used for this milestone.

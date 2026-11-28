@@ -31,7 +31,7 @@ const queueConcurrency = () => getEmailProviderName() === 'gmail' ? 1 : CONCURRE
 export function isEmailRetryHeld(delivery) {
   return Boolean(delivery.uncertainSince) && (
     getEmailProviderName() !== 'resend' ||
-    delivery.provider === 'gmail' ||
+    ['gmail', 'mailjet'].includes(delivery.provider) ||
     delivery.uncertainSince <= uncertaintyCutoff()
   );
 }
@@ -365,7 +365,7 @@ export async function recoverInterruptedEmailJobs() {
 export async function retryFailedCampaignDeliveries(campaignId, eventId) {
   const safelyRetryable = [{ uncertainSince: null }];
   if (getEmailProviderName() === 'resend') {
-    safelyRetryable.push({ provider: { $ne: 'gmail' }, uncertainSince: { $gt: uncertaintyCutoff() } });
+    safelyRetryable.push({ provider: { $nin: ['gmail', 'mailjet'] }, uncertainSince: { $gt: uncertaintyCutoff() } });
   }
   const result = await EmailDelivery.updateMany(
     {
